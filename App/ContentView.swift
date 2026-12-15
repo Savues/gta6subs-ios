@@ -5,8 +5,14 @@ struct ContentView: View {
     @StateObject private var engine = EngineCore()
     @StateObject private var stream = StreamController()
 
+    @AppStorage("auto.mic") private var autoMic = true
+
     @State private var showSettings = false
     @State private var historyExpanded = true
+    @State private var chromeVisible = true
+    @State private var lastTouch = Date()
+
+    private let chromeTicker = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
 
     var body: some View {
         GeometryReader { geo in
@@ -16,36 +22,12 @@ struct ContentView: View {
             ZStack(alignment: .bottom) {
                 AppBackground()
 
+                // 字幕区吃满可用高度；chrome 可见时让出 44pt，淡出后收到 6pt
                 VStack(spacing: 0) {
-                    // 状态只占一行极小空间
-                    HStack(spacing: 7) {
-                        Circle()
-                            .fill(engine.view.stateLabel == "已锁定" ? Color(red: 0.37, green: 0.88, blue: 0.54)
-                                                                    : Color.white.opacity(0.25))
-                            .frame(width: 6, height: 6)
-                        Text(engine.view.stateLabel)
-                            .font(.system(size: 11))
-                            .foregroundColor(.white.opacity(0.38))
-                        if !engine.view.packId.isEmpty {
-                            Text(engine.view.packId.uppercased())
-                                .font(.system(size: 9, weight: .heavy))
-                                .kerning(0.9)
-                                .foregroundColor(.white.opacity(0.30))
-                        }
-                        Spacer(minLength: 8)
-                        CircleIconButton(systemName: "clock.arrow.circlepath", active: historyExpanded) {
-                            withAnimation(.easeInOut(duration: 0.22)) { historyExpanded.toggle() }
-                        }
-                        CircleIconButton(systemName: "gearshape") { showSettings = true }
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.top, geo.safeAreaInsets.top + 4)
-                    .padding(.bottom, 4)
-
                     if engine.lines.isEmpty {
                         Spacer()
-                        Text("等待识别…")
-                            .font(.system(size: stageBase * 0.7, weight: .semibold))
+                        Text(engine.demoMode ? "演示模式 · 等待第一条字幕…" : "等待识别…")
+                            .font(.system(size: stageBase * 0.62, weight: .semibold))
                             .foregroundColor(.white.opacity(0.22))
                         Spacer()
                     } else {
@@ -53,10 +35,24 @@ struct ContentView: View {
                             .padding(.horizontal, 14)
                     }
                 }
+                .padding(.top, chromeVisible ? 44 : 6)
                 .padding(.bottom, stripHeight)
+                .animation(.easeInOut(duration: 0.34), value: chromeVisible)
 
                 HistoryStrip(lines: engine.lines, expanded: $historyExpanded)
                     .frame(height: stripHeight)
+
+                chromeBar(safeTop: geo.safeAreaInsets.top)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { wake() }
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 2).onChanged { _ in wake() }
+            )
+            .onReceive(chromeTicker) { _ in
+                if chromeVisible, Date().timeIntervalSince(lastTouch) > 4 {
+                    withAnimation(.easeInOut(duration: 0.38)) { chromeVisible = false }
+                }
             }
             .onAppear {
                 if geo.size.height < 500 { historyExpanded = false }
@@ -66,10 +62,15 @@ struct ContentView: View {
             }
         }
         .preferredColorScheme(.dark)
-        .statusBarHidden(false)
         .onAppear {
             store.reload()
             stream.engine = engine
+            lastTouch = Date()
+            if autoMic, !engine.demoMode, !engine.view.running {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                    if autoMic, !engine.demoMode, !engine.view.running { engine.start() }
+                }
+            }
         }
         .sheet(isPresented: $showSettings) {
             SettingsSheet(engine: engine, stream: stream)
@@ -77,4 +78,61 @@ struct ContentView: View {
         }
     }
 
+    // MARK: - 悬浮 chrome
+
+    private func chromeBar(safeTop: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 7) {
+                Circle()
+                    .fill(engine.view.stateLabel == "已锁定"
+                          ? Color(red: 0.37, green: 0.88, blue: 0.54)
+                          : Color.white.opacity(0.25))
+                    .frame(width: 6, height: 6)
+                    .shadow(color: Color(red: 0.37, green: 0.88, blue: 0.54).opacity(0.6), radius: 4)
+
+                Text(engine.view.stateLabel)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundColor(.white.opacity(0.5))
+
+                if !engine.view.packId.isEmpty {
+                    Text(engine.view.packId.uppercased())
+                        .font(.system(size: 9, weight: .heavy))
+                        .kerning(0.9)
+                        .foregroundColor(.white.opacity(0.30))
+                }
+
+                Spacer(minLength: 8)
+
+                CircleIconButton(systemName: "clock.arrow.circlepath", active: historyExpanded) {
+                    withAnimation(.easeInOut(duration: 0.22)) { historyExpanded.toggle() }
+                    wake()
+                }
+                CircleIconButton(systemName: "gearshape") {
+                    showSettings = true
+                    wake()
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 6)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(.ultraThinMaterial)
+                    .opacity(0.85)
+            )
+            .padding(.horizontal, 12)
+            .padding(.top, safeTop + 2)
+
+            Spacer(minLength: 0)
+        }
+        .opacity(chromeVisible ? 1 : 0)
+        .allowsHitTesting(chromeVisible)
+        .animation(.easeInOut(duration: 0.3), value: chromeVisible)
+    }
+
+    private func wake() {
+        lastTouch = Date()
+        if !chromeVisible {
+            withAnimation(.easeInOut(duration: 0.25)) { chromeVisible = true }
+        }
+    }
 }

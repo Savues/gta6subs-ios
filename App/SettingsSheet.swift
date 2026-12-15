@@ -15,6 +15,7 @@ struct SettingsSheet: View {
     @AppStorage("returnDelay") private var returnDelay: Double = 3.0
 
     @AppStorage("bg.mode") private var bgMode: Int = 2
+    @AppStorage("auto.mic") private var autoMic = true
     @State private var host = ""
     @State private var psnId = ""
     @State private var pin = ""
@@ -66,6 +67,13 @@ struct SettingsSheet: View {
                 }
                 .buttonStyle(GlassButtonStyle(tint: .white.opacity(0.12)))
             }
+
+            Toggle(isOn: $autoMic) {
+                Text("启动时自动开启麦克风监听")
+                    .font(.system(size: 13))
+                    .foregroundColor(.white.opacity(0.8))
+            }
+            .tint(accent)
 
             Toggle(isOn: Binding(get: { engine.demoMode },
                                  set: { on in
