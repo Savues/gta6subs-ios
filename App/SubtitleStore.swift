@@ -16,7 +16,8 @@ final class PackDatabase {
 
     init?(packId: String, path: String) {
         self.packId = packId
-        guard sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else {
+        // FULLMUTEX：同一连接可被多线程串行访问，避免 configure 关连接时 step 线程仍在查询
+        guard sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK else {
             return nil
         }
         usesCanon = PackDatabase.columnExists(db: db, table: "tracks", column: "canon_id")
@@ -107,12 +108,15 @@ struct CueWindow {
 }
 
 final class SubtitleStore {
+    /// configure() 会重建连接，而 step() 在后台线程查询，必须串行化
+    private let lock = NSRecursiveLock()
     private var databases: [String: PackDatabase] = [:]
     /// (packId#track) -> 全句表，LRU 12
     private var cueCache: [String: [SubtitleCue]] = [:]
     private var cacheOrder: [String] = []
 
     func configure(packs: [EnginePack]) {
+        lock.lock(); defer { lock.unlock() }
         databases.removeAll()
         for pack in packs {
             if let db = PackDatabase(packId: pack.id, path: pack.subtitles.path) {
@@ -144,6 +148,7 @@ final class SubtitleStore {
     }
 
     func title(packId: String, track: Int) -> String {
+        lock.lock(); defer { lock.unlock() }
         guard let db = databases[packId] else { return packId }
         if packId == "police" { return "警察无线电" }
         return db.title(forTrack: track)
@@ -153,6 +158,7 @@ final class SubtitleStore {
     func randomConversation(minCues: Int = 3, maxCues: Int = 14,
                             minDuration: Double = 4, maxDuration: Double = 45)
         -> (pack: String, track: Int, title: String, cues: [SubtitleCue])? {
+        lock.lock(); defer { lock.unlock() }
         let ids = Array(databases.keys)
         guard !ids.isEmpty else { return nil }
 
@@ -173,6 +179,7 @@ final class SubtitleStore {
 
     /// 从已加载的字幕库里随机抽一条真实字幕（演示模式用）
     func randomLine() -> (pack: String, track: Int, title: String, cue: SubtitleCue)? {
+        lock.lock(); defer { lock.unlock() }
         let ids = Array(databases.keys)
         guard !ids.isEmpty else { return nil }
         for _ in 0..<10 {
@@ -189,6 +196,7 @@ final class SubtitleStore {
 
     /// 取整段对话的全部分句（历史详情用）
     func allCues(packId: String, track: Int) -> [SubtitleCue] {
+        lock.lock(); defer { lock.unlock() }
         cues(packId: packId, track: track)
     }
 
@@ -198,6 +206,7 @@ final class SubtitleStore {
 
     /// 当前句 + 前后各一句，用于三行字幕
     func window(packId: String, track: Int, position: Double) -> CueWindow {
+        lock.lock(); defer { lock.unlock() }
         let list = cues(packId: packId, track: track)
         guard !list.isEmpty else { return CueWindow() }
         var idx = -1
