@@ -6,6 +6,8 @@ struct SubtitleStage: View {
     let lines: [SubtitleLine]
     var baseSize: CGFloat
     var isFullScreen: Bool = false
+    /// 报告"当前真正可见"的行 id（按帧相交计算）
+    var onVisibleChange: ((Set<UUID>) -> Void)? = nil
 
     @AppStorage("font.cur.zh") private var curZh: Double = 1.0
     @AppStorage("font.cur.en") private var curEn: Double = 0.52
@@ -24,6 +26,7 @@ struct SubtitleStage: View {
     private var ordered: [SubtitleLine] { lines.reversed() }
 
     var body: some View {
+        GeometryReader { geo in
         ScrollViewReader { proxy in
             ScrollView(.vertical, showsIndicators: false) {
                 LazyVStack(alignment: .leading, spacing: isFullScreen ? 10 : 7) {
@@ -33,9 +36,26 @@ struct SubtitleStage: View {
                         }
                         row(line, isCurrent: idx == 0 && !line.restored)
                             .id(line.id)
+                            .background(
+                                GeometryReader { g in
+                                    Color.clear.preference(
+                                        key: RowFrameKey.self,
+                                        value: [line.id: g.frame(in: .named("stageSpace"))]
+                                    )
+                                }
+                            )
                     }
                 }
                 .padding(.vertical, 4)
+            }
+            .coordinateSpace(name: "stageSpace")
+            .onPreferenceChange(RowFrameKey.self) { frames in
+                let h = geo.size.height
+                var vis = Set<UUID>()
+                for (id, rect) in frames where rect.maxY > 0 && rect.minY < h {
+                    vis.insert(id)
+                }
+                onVisibleChange?(vis)
             }
             .simultaneousGesture(
                 DragGesture(minimumDistance: 4)
@@ -66,6 +86,7 @@ struct SubtitleStage: View {
                         .allowsHitTesting(false)
                 }
             }
+        }
         }
     }
 
@@ -159,5 +180,14 @@ struct SubtitleStage: View {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(isCurrent ? Color.white.opacity(0.035) : Color.clear)
         )
+    }
+}
+
+
+/// 收集每行在滚动坐标系里的帧，用来精确判断"屏幕上正在显示哪几条"
+struct RowFrameKey: PreferenceKey {
+    static var defaultValue: [UUID: CGRect] = [:]
+    static func reduce(value: inout [UUID: CGRect], nextValue: () -> [UUID: CGRect]) {
+        value.merge(nextValue(), uniquingKeysWith: { $1 })
     }
 }

@@ -5,11 +5,15 @@ struct HistoryStrip: View {
     let lines: [SubtitleLine]
     @Binding var expanded: Bool
     var engine: EngineCore
+    /// 字幕区当前可见的行 id（由 SubtitleStage 实测得出），这里要排除
+    var exclude: Set<UUID> = []
     var onSelect: ((SubtitleLine) -> Void)? = nil
     @ObservedObject private var clock = SirenClock.shared
 
-    /// 底部条只保留最近 60 条，全量在「全部历史」里
-    private var ordered: [SubtitleLine] { Array(lines.reversed().prefix(60)) }
+    /// 去掉屏幕上正在显示的那些，再取最近 60 条；全量在「全部历史」里
+    private var ordered: [SubtitleLine] {
+        Array(lines.reversed().filter { !exclude.contains($0.id) }.prefix(60))
+    }
 
     var body: some View {
         VStack(spacing: 0) {

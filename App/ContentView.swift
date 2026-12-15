@@ -11,6 +11,8 @@ struct ContentView: View {
     @State private var showSettings = false
     @State private var showAllHistory = false
     @State private var conversation: ConversationPayload?
+    /// 字幕区实测的可见行（用于历史条去重）
+    @State private var visibleIDs: Set<UUID> = []
     @State private var historyExpanded = true
     @State private var chromeVisible = true
     @State private var lastTouch = Date()
@@ -34,7 +36,9 @@ struct ContentView: View {
                             .foregroundColor(.white.opacity(0.22))
                         Spacer()
                     } else {
-                        SubtitleStage(lines: engine.lines, baseSize: stageBase)
+                        SubtitleStage(lines: engine.lines, baseSize: stageBase) { ids in
+                            if ids != visibleIDs { visibleIDs = ids }
+                        }
                             .padding(.horizontal, 14)
                     }
                 }
@@ -43,7 +47,7 @@ struct ContentView: View {
                 .padding(.bottom, stripHeight)
                 .animation(.easeInOut(duration: 0.34), value: chromeVisible)
 
-                HistoryStrip(lines: engine.lines, expanded: $historyExpanded, engine: engine) { line in
+                HistoryStrip(lines: engine.lines, expanded: $historyExpanded, engine: engine, exclude: visibleIDs) { line in
                     if let c = engine.conversation(pack: line.pack, track: line.track) {
                         conversation = ConversationPayload(pack: line.pack,
                                                            track: line.track,
