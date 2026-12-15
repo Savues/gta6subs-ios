@@ -35,7 +35,8 @@ struct ContentView: View {
                             .padding(.horizontal, 14)
                     }
                 }
-                .padding(.top, chromeVisible ? 44 : 6)
+                // 内容避让 = 安全区 + 胶囊高度；chrome 淡出后只留安全区
+                .padding(.top, geo.safeAreaInsets.top + (chromeVisible ? 46 : 6))
                 .padding(.bottom, stripHeight)
                 .animation(.easeInOut(duration: 0.34), value: chromeVisible)
 
