@@ -6,6 +6,8 @@ struct SubtitleStage: View {
     let lines: [SubtitleLine]
     var baseSize: CGFloat
     var isFullScreen: Bool = false
+    /// 分组标签（npc 话题 / radio 频道 / music 歌手）
+    var onGroupLabel: ((SubtitleLine) -> String?)? = nil
     /// 点开某一行，查看它的完整对话
     var onSelectLine: ((SubtitleLine) -> Void)? = nil
     /// 报告"当前真正可见"的行 id（按帧相交计算）
@@ -145,9 +147,7 @@ struct SubtitleStage: View {
                         .kerning(1.1)
                         .foregroundColor(color.opacity(0.85))
 
-                    // NPC 才标话题；资源包没有 conversations.bin 时这里为空
-                    if line.pack == "npc",
-                       let topic = ConversationCatalog.shared.shortTopic(track: line.track) {
+                    if let topic = onGroupLabel?(line) {
                         Text("· \(topic)")
                             .font(.system(size: max(8, baseSize * 0.19), weight: .medium))
                             .foregroundColor(color.opacity(0.45))

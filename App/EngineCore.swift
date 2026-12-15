@@ -156,6 +156,10 @@ final class EngineCore: ObservableObject {
         return (subtitles.title(packId: pack, track: track), list)
     }
 
+    func groupLabel(pack: String, track: Int) -> String? {
+        subtitles.groupLabel(packId: pack, track: track)
+    }
+
     /// 这一段里玩家实际听到过哪些句子
     func heardStarts(pack: String, track: Int) -> Set<Double> {
         HistoryLog.shared.heardStarts(pack: pack, track: track)

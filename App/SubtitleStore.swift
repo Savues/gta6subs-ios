@@ -67,6 +67,18 @@ final class PackDatabase {
         return Int(sqlite3_column_int64(stmt, 0))
     }
 
+    /// 频道名 / 歌手名（radio 是频道，music 是艺人）
+    func stationEn(forTrack n: Int) -> String {
+        guard let db else { return "" }
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, "select coalesce(station_en,'') from tracks where n=?", -1, &stmt, nil) == SQLITE_OK else { return "" }
+        defer { sqlite3_finalize(stmt) }
+        sqlite3_bind_int(stmt, 1, Int32(n))
+        guard sqlite3_step(stmt) == SQLITE_ROW else { return "" }
+        guard let c = sqlite3_column_text(stmt, 0) else { return "" }
+        return String(cString: c)
+    }
+
     func cues(forTrack n: Int) -> [SubtitleCue] {
         guard let db else { return [] }
         let sql: String
@@ -110,6 +122,8 @@ struct CueWindow {
 final class SubtitleStore {
     /// configure() 会重建连接，而 step() 在后台线程查询，必须串行化
     private let lock = NSRecursiveLock()
+    /// (pack#track) → 频道名/歌手名，避免每帧查库
+    private var stationCache: [String: String] = [:]
     private var databases: [String: PackDatabase] = [:]
     /// (packId#track) -> 全句表，LRU 12
     private var cueCache: [String: [SubtitleCue]] = [:]
@@ -210,6 +224,25 @@ final class SubtitleStore {
             return (pack, track, db.title(forTrack: track), cue)
         }
         return nil
+    }
+
+    /// 统一的分组标签：npc 用话题，radio 用频道，music 用歌手
+    func groupLabel(packId: String, track: Int) -> String? {
+        lock.lock(); defer { lock.unlock() }
+        switch packId {
+        case "npc":
+            return ConversationCatalog.shared.shortTopic(track: track)
+        case "radio", "music":
+            let key = "\(packId)#\(track)"
+            if let hit = stationCache[key] { return hit.isEmpty ? nil : hit }
+            guard let db = databases[packId] else { return nil }
+            let s = db.stationEn(forTrack: track).trimmingCharacters(in: .whitespacesAndNewlines)
+            if stationCache.count > 400 { stationCache.removeAll(keepingCapacity: true) }
+            stationCache[key] = s
+            return s.isEmpty ? nil : s
+        default:
+            return nil
+        }
     }
 
     /// 取整段对话的全部分句（历史详情用）
