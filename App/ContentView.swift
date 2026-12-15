@@ -71,6 +71,8 @@ struct ContentView: View {
         .preferredColorScheme(.dark)
         // 提示系统隐藏底部 Home 指示条（iOS 16+）。系统仍会在触摸时短暂显示
         .persistentSystemOverlays(.hidden)
+        // 沉浸时连状态栏一起藏起来，一碰屏幕（chrome 唤醒）就恢复
+        .statusBarHidden(!chromeVisible)
         .onAppear {
             store.reload()
             stream.engine = engine
