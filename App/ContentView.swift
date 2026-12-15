@@ -6,6 +6,9 @@ struct ContentView: View {
     @StateObject private var stream = StreamController()
 
     @AppStorage("subtitleScale") private var subtitleScale: Double = 1.0
+    @AppStorage("enScale") private var enScale: Double = 0.52
+    @AppStorage("dimOpacity") private var dimOpacity: Double = 0.38
+    @AppStorage("returnDelay") private var returnDelay: Double = 3.0
 
     @State private var host: String = ""
     @State private var psnId: String = ""
@@ -50,7 +53,7 @@ struct ContentView: View {
             stream.engine = engine
         }
         .fullScreenCover(isPresented: $showFullScreen) {
-            FullScreenSubtitles(state: engine.view)
+            FullScreenSubtitles(state: engine.view, lines: engine.lines)
         }
     }
 
@@ -166,28 +169,14 @@ struct ContentView: View {
                 .foregroundColor(.white.opacity(0.5))
                 .lineLimit(1)
 
-            VStack(alignment: .leading, spacing: 7) {
-                if !engine.view.prevSubtitle.isEmpty {
-                    Text(engine.view.prevSubtitle)
-                        .font(.system(size: previewFontSize * 0.52, weight: .regular))
-                        .foregroundColor(.white.opacity(0.32))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                }
-                Text(engine.view.subtitle.isEmpty ? "（等待识别…）" : engine.view.subtitle)
+            if engine.lines.isEmpty {
+                Text("（等待识别…）")
                     .font(.system(size: previewFontSize, weight: .bold))
                     .foregroundColor(.white)
-                    .lineLimit(3)
-                    .minimumScaleFactor(0.5)
-                if !engine.view.nextSubtitle.isEmpty {
-                    Text(engine.view.nextSubtitle)
-                        .font(.system(size: previewFontSize * 0.52, weight: .regular))
-                        .foregroundColor(.white.opacity(0.32))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                LiveSubtitleView(lines: engine.lines, baseSize: previewFontSize, visibleRows: 3)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
 
             if !engine.view.sourceText.isEmpty {
                 Text(engine.view.sourceText)
@@ -267,7 +256,33 @@ struct ContentView: View {
                     .frame(width: 46, alignment: .trailing)
             }
 
-            Text("警频字幕自动放大约 1.35 倍，与电台字幕同时出现时更醒目")
+            Divider().overlay(Color.white.opacity(0.10))
+
+            HStack(spacing: 10) {
+                Text("英文比例").font(.system(size: 12)).foregroundColor(.white.opacity(0.6))
+                Slider(value: $enScale, in: 0.3...1.0, step: 0.02)
+                Text(String(format: "%.0f%%", enScale * 100))
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundColor(.white.opacity(0.5)).frame(width: 40, alignment: .trailing)
+            }
+
+            HStack(spacing: 10) {
+                Text("上下句淡化").font(.system(size: 12)).foregroundColor(.white.opacity(0.6))
+                Slider(value: $dimOpacity, in: 0.15...0.8, step: 0.02)
+                Text(String(format: "%.0f%%", dimOpacity * 100))
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundColor(.white.opacity(0.5)).frame(width: 40, alignment: .trailing)
+            }
+
+            HStack(spacing: 10) {
+                Text("回跳延迟").font(.system(size: 12)).foregroundColor(.white.opacity(0.6))
+                Slider(value: $returnDelay, in: 1...8, step: 0.5)
+                Text(String(format: "%.1fs", returnDelay))
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundColor(.white.opacity(0.5)).frame(width: 40, alignment: .trailing)
+            }
+
+            Text("上滑可回看历史字幕；停手后按「回跳延迟」自动回到最新。识别与落盘不受浏览影响。")
                 .font(.system(size: 11))
                 .foregroundColor(.white.opacity(0.32))
 

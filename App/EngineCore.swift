@@ -38,6 +38,8 @@ struct EngineViewState {
 
 final class EngineCore: ObservableObject {
     @Published private(set) var view = EngineViewState()
+    /// 最近识别到的字幕（供滚动历史和全屏使用）
+    @Published private(set) var lines: [SubtitleLine] = []
 
     private var indexHandles: [UnsafeMutableRawPointer] = []
     private var session: UnsafeMutableRawPointer?
@@ -49,6 +51,7 @@ final class EngineCore: ObservableObject {
     private var lastPrimaryKey = ""
     private var lastSecondaryKey = ""
     private var lastPrimaryRepeat = 0
+    private var lastLineKey = ""
     private var lastSecondaryRepeat = 0
     private var timer: Timer?
     private let stepQueue = DispatchQueue(label: "gs.step", qos: .userInitiated)
@@ -133,6 +136,11 @@ final class EngineCore: ObservableObject {
         capture.start()
 
         restartTimer()
+    }
+
+    private func appendLine(pack: String, track: Int, zh: String, src: String, count: Int) {
+        lines.append(SubtitleLine(pack: pack, track: track, zh: zh, src: src, at: Date(), count: count))
+        if lines.count > 200 { lines.removeFirst(lines.count - 200) }
     }
 
     // MARK: - 识别参数
@@ -335,6 +343,7 @@ final class EngineCore: ObservableObject {
             var prevZh = ""
             var nextZh = ""
             var primaryRepeat = 0
+            var primaryKey: String?
             var activePackId = ""
             if track > 0 && libIndex >= 0 && libIndex < self.packs.count {
                 let packId = self.packs[libIndex].id
@@ -347,6 +356,7 @@ final class EngineCore: ObservableObject {
                     prevZh = win.prev?.zh ?? ""
                     nextZh = win.next?.zh ?? ""
                     let key = "\(packId)|\(track)|\(Int((cue.start * 10).rounded()))"
+                    primaryKey = key
                     if key != self.lastPrimaryKey {
                         self.lastPrimaryKey = key
                         primaryRepeat = HistoryLog.shared.record(pack: packId, track: track, cue: cue)
@@ -395,6 +405,10 @@ final class EngineCore: ObservableObject {
                 self.view.nextSubtitle = nextZh
                 self.view.sourceText = src
                 self.view.repeatCount = primaryRepeat
+                if let key = primaryKey, key != self.lastLineKey, !zh.isEmpty {
+                    self.lastLineKey = key
+                    self.appendLine(pack: activePackId, track: track, zh: zh, src: src, count: primaryRepeat)
+                }
                 self.view.secondaryPackId = bgPackId
                 self.view.secondaryTrackName = bgTitle
                 self.view.secondarySubtitle = bgZh

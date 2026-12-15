@@ -3,8 +3,10 @@ import SwiftUI
 /// 全屏字幕视图：黑底、大字号、居中，适合把 iPad 当副屏摆在电视旁边
 struct FullScreenSubtitles: View {
     let state: EngineViewState
+    let lines: [SubtitleLine]
     @AppStorage("subtitleScale") private var scale: Double = 1.0
     @Environment(\.dismiss) private var dismiss
+    @State private var showHistory = false
 
     private var isPolice: Bool { state.packId == "police" }
 
@@ -35,6 +37,9 @@ struct FullScreenSubtitles: View {
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         .onTapGesture { dismiss() }
+        .sheet(isPresented: $showHistory) {
+            HistoryBrowserView()
+        }
     }
 
     private var header: some View {
@@ -60,6 +65,16 @@ struct FullScreenSubtitles: View {
                     .foregroundColor(.orange)
             }
             Spacer()
+            Button {
+                showHistory = true
+            } label: {
+                Label("历史", systemImage: "clock.arrow.circlepath")
+                    .font(.system(size: 13, weight: .semibold))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Color.white.opacity(0.12), in: Capsule())
+                    .foregroundColor(.white.opacity(0.85))
+            }
             Text(String(format: "%.0f dB · 置信 %.0f%%", state.levelDb, state.confidence * 100))
                 .font(.system(size: 12))
                 .foregroundColor(.white.opacity(0.45))
@@ -75,40 +90,13 @@ struct FullScreenSubtitles: View {
                     .lineLimit(1)
             }
 
-            if !state.prevSubtitle.isEmpty {
-                Text(state.prevSubtitle)
-                    .font(.system(size: baseSize * scale * 0.46, weight: .regular))
-                    .foregroundColor(.white.opacity(0.28))
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.5)
+            if lines.isEmpty {
+                Text("（等待识别…）")
+                    .font(.system(size: baseSize * scale, weight: .heavy))
+                    .foregroundColor(.white)
                     .frame(maxWidth: .infinity)
-            }
-
-            Text(state.subtitle.isEmpty ? "（等待识别…）" : state.subtitle)
-                .font(.system(size: baseSize * scale, weight: .heavy))
-                .foregroundColor(.white)
-                .multilineTextAlignment(.center)
-                .lineSpacing(6)
-                .minimumScaleFactor(0.35)
-                .frame(maxWidth: .infinity)
-
-            if !state.nextSubtitle.isEmpty {
-                Text(state.nextSubtitle)
-                    .font(.system(size: baseSize * scale * 0.46, weight: .regular))
-                    .foregroundColor(.white.opacity(0.28))
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.5)
-                    .frame(maxWidth: .infinity)
-            }
-
-            if !state.sourceText.isEmpty {
-                Text(state.sourceText)
-                    .font(.system(size: max(14, baseSize * scale * 0.36), weight: .regular))
-                    .foregroundColor(.white.opacity(0.42))
-                    .multilineTextAlignment(.center)
-                    .lineLimit(3)
+            } else {
+                LiveSubtitleView(lines: lines, baseSize: baseSize, visibleRows: 3.4, isFullScreen: true)
             }
 
             if state.hasSecondary {
