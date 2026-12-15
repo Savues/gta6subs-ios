@@ -164,11 +164,8 @@ final class EngineCore: ObservableObject {
     }
 
     private func appendLine(pack: String, track: Int, zh: String, src: String, count: Int) {
-        // 整块推移由布局动画完成；只在这里发一次信号，避免多点触发
-        withAnimation(.linear(duration: 0.36)) {
-            lines.append(SubtitleLine(pack: pack, track: track, zh: zh, src: src, at: Date(), count: count))
-            if lines.count > 200 { lines.removeFirst(lines.count - 200) }
-        }
+        lines.append(SubtitleLine(pack: pack, track: track, zh: zh, src: src, at: Date(), count: count))
+        if lines.count > 200 { lines.removeFirst(lines.count - 200) }
     }
 
     // MARK: - 演示模式

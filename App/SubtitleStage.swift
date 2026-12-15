@@ -155,7 +155,6 @@ struct SubtitleStage: View {
         }
         .padding(.vertical, isCurrent ? 8 : 4)
         .padding(.horizontal, 10)
-        .transition(.opacity)
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(isCurrent ? Color.white.opacity(0.035) : Color.clear)
