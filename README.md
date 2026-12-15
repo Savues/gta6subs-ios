@@ -11,6 +11,14 @@
 
 ---
 
+## 界面
+
+| 横屏 | 竖屏 |
+|:---:|:---:|
+| ![横屏](docs/screenshots/main-landscape.jpg) | ![竖屏](docs/screenshots/main-portrait.jpg) |
+
+> 行首的 `NPC CHAT · 无人应答` 是话题标签；`上次会话` 是冷启动时恢复的历史记录。
+
 ## 它能做什么
 
 ### 一台不用管的副屏
