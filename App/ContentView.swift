@@ -243,6 +243,16 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 12) {
             sectionTitle("字幕显示")
 
+            Toggle(isOn: Binding(get: { engine.demoMode },
+                                 set: { on in
+                                     if on { engine.startDemo() } else { engine.stopDemo() }
+                                 })) {
+                Label("演示模式（不采集音频，循环示例字幕）", systemImage: "play.rectangle.on.rectangle")
+                    .font(.system(size: 13))
+                    .foregroundColor(.white.opacity(0.8))
+            }
+            .tint(accentColor)
+
             HStack(spacing: 12) {
                 Image(systemName: "textformat.size.smaller")
                     .foregroundColor(.white.opacity(0.4))

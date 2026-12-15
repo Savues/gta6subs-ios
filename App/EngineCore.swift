@@ -40,6 +40,8 @@ final class EngineCore: ObservableObject {
     @Published private(set) var view = EngineViewState()
     /// 最近识别到的字幕（供滚动历史和全屏使用）
     @Published private(set) var lines: [SubtitleLine] = []
+    /// 演示模式：不开游戏也能验证界面
+    @Published var demoMode = false
 
     private var indexHandles: [UnsafeMutableRawPointer] = []
     private var session: UnsafeMutableRawPointer?
@@ -141,6 +143,84 @@ final class EngineCore: ObservableObject {
     private func appendLine(pack: String, track: Int, zh: String, src: String, count: Int) {
         lines.append(SubtitleLine(pack: pack, track: track, zh: zh, src: src, at: Date(), count: count))
         if lines.count > 200 { lines.removeFirst(lines.count - 200) }
+    }
+
+    // MARK: - 演示模式
+
+    private var demoTimer: Timer?
+    private var demoIndex = 0
+    private var demoCounts: [String: Int] = [:]
+
+    private static let demoScript: [(pack: String, title: String, zh: String, src: String)] = [
+        ("police", "警用无线电 · 调度", "所有单位注意，东区发生一起武装抢劫，嫌疑人正驾车逃离。",
+         "All units, we have an armed robbery in progress on the east side, suspect fleeing in a vehicle."),
+        ("police", "警用无线电 · 巡逻车", "收到，我们三分钟内到达现场。",
+         "Copy that, we'll be on scene in three minutes."),
+        ("npc", "NPC 闲聊 · 街头", "我一摘下毕业帽，那些贷款就会把我按弯了腰，",
+         "And the second I take off that graduation cap, they gonna bend me over"),
+        ("npc", "NPC 闲聊 · 街头", "开始狠狠地干我。",
+         "and start pounding."),
+        ("npc", "NPC 闲聊 · 街头", "你那百分之二十的年利率就老实排队等着吧。",
+         "Your twenty percent APR is just gonna have to get in line."),
+        ("radio", "罪恶城之声 · 新闻", "市长今天宣布，海滨大道的改造工程将提前完工。",
+         "The mayor announced today that the Ocean Drive renovation will finish ahead of schedule."),
+        ("radio", "罪恶城之声 · 新闻", "但反对者指出，预算已经超支了三分之一。",
+         "But critics point out the budget has already overrun by a third."),
+        ("music", "电台音乐 · 正在播放", "（歌词）霓虹在雨里融化，我们还在开。",
+         "(lyrics) Neon melting in the rain, we're still driving."),
+        ("npc", "NPC 闲聊 · 海滩", "这地方以前可不是这样，我小时候全是小旅馆。",
+         "This place wasn't like this before. When I was a kid it was all motels."),
+        ("police", "警用无线电 · 调度", "所有单位注意，东区发生一起武装抢劫，嫌疑人正驾车逃离。",
+         "All units, we have an armed robbery in progress on the east side, suspect fleeing in a vehicle."),
+        ("npc", "NPC 闲聊 · 便利店", "你听说了吗？昨天那边又停电了。",
+         "You hear about that? Power went out over there again yesterday."),
+        ("radio", "电台音乐 · 正在播放", "（歌词）把这城市点燃，别管明天。",
+         "(lyrics) Set this city on fire, forget tomorrow."),
+    ]
+
+    func startDemo() {
+        stop()
+        demoMode = true
+        demoIndex = 0
+        demoCounts.removeAll()
+        lines.removeAll()
+        view = EngineViewState()
+        view.running = true
+        view.stateLabel = "已锁定"
+        view.statusText = "演示模式（不采集音频）"
+        view.levelDb = -32
+        view.confidence = 0.92
+
+        demoTimer?.invalidate()
+        demoTimer = Timer.scheduledTimer(withTimeInterval: 2.6, repeats: true) { [weak self] _ in
+            self?.tickDemo()
+        }
+        tickDemo()
+    }
+
+    func stopDemo() {
+        demoTimer?.invalidate()
+        demoTimer = nil
+        demoMode = false
+        view.running = false
+        view.stateLabel = "未启动"
+        view.statusText = "演示已停止"
+    }
+
+    private func tickDemo() {
+        guard !Self.demoScript.isEmpty else { return }
+        let entry = Self.demoScript[demoIndex % Self.demoScript.count]
+        demoIndex += 1
+        let n = (demoCounts[entry.zh] ?? 0) + 1
+        demoCounts[entry.zh] = n
+
+        view.packId = entry.pack
+        view.trackName = entry.title
+        view.subtitle = entry.zh
+        view.sourceText = entry.src
+        view.repeatCount = n
+        view.position += 2.6
+        appendLine(pack: entry.pack, track: demoIndex, zh: entry.zh, src: entry.src, count: n)
     }
 
     // MARK: - 识别参数
