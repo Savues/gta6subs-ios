@@ -1,0 +1,109 @@
+import Foundation
+
+/// 读取 npc 资源包里的 `conversations.bin`（GSCNV1），把 track 号映射到话题名。
+/// 只读、可选：文件不存在或格式不符时返回空，不影响其他功能。
+final class ConversationCatalog {
+    static let shared = ConversationCatalog()
+
+    private var loaded = false
+    private var topicNames: [String] = []
+    /// acoustic_track_n → topic 下标（-1 表示无话题）
+    private var trackTopic: [Int: Int] = [:]
+
+    private init() {}
+
+    /// 给界面用的短名，取不到就返回 nil
+    func shortTopic(track: Int) -> String? {
+        loadIfNeeded()
+        guard let idx = trackTopic[track], idx >= 0, idx < topicNames.count else { return nil }
+        return Self.shortName(topicNames[idx])
+    }
+
+    // MARK: - 解析
+
+    private func loadIfNeeded() {
+        guard !loaded else { return }
+        loaded = true
+
+        guard let dir = PackLocator.packs().first(where: { $0.id == "npc" })?.dir else { return }
+        let url = dir.appendingPathComponent("conversations.bin")
+        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return }
+        guard data.count > 128, data.prefix(6) == Data("GSCNV1".utf8) else { return }
+
+        func u32(_ o: Int) -> UInt32 {
+            guard o >= 0, o + 4 <= data.count else { return 0 }
+            return UInt32(data[o])
+                | (UInt32(data[o + 1]) << 8)
+                | (UInt32(data[o + 2]) << 16)
+                | (UInt32(data[o + 3]) << 24)
+        }
+        func u16(_ o: Int) -> UInt16 {
+            guard o >= 0, o + 2 <= data.count else { return 0 }
+            return UInt16(data[o]) | (UInt16(data[o + 1]) << 8)
+        }
+
+        let numTopics   = Int(u32(16))
+        let offTopics   = Int(u32(64))
+        let offClips    = Int(u32(84))
+        let offPlace    = Int(u32(92))
+        let offStrings  = Int(u32(96))
+
+        guard offTopics > 0, offClips > 0, offPlace > 0, offStrings > 0,
+              offStrings < data.count else { return }
+
+        // 话题名
+        var names: [String] = []
+        names.reserveCapacity(numTopics)
+        for i in 0..<numTopics {
+            let o = offTopics + i * 8
+            guard o + 8 <= data.count else { break }
+            let nameOff = Int(u16(o + 6))
+            let start = offStrings + nameOff
+            guard start < data.count else { names.append(""); continue }
+            let end = data[start...].firstIndex(of: 0) ?? data.count
+            let bytes = data[start..<end]
+            names.append(String(decoding: bytes, as: UTF8.self))
+        }
+        topicNames = names
+
+        // clip 表：每条 28 字节，acoustic_track_n 在开头
+        guard offPlace > offClips else { return }
+        let clipCount = (offPlace - offClips) / 28
+        var map: [Int: Int] = [:]
+        map.reserveCapacity(clipCount)
+        for i in 0..<clipCount {
+            let o = offClips + i * 28
+            guard o + 28 <= data.count else { break }
+            let acousticTrackN = Int(u32(o))
+            let placeBegin = Int(u32(o + 12))
+            let placeCount = Int(u16(o + 22))
+            guard placeCount > 0 else { continue }
+            let po = offPlace + placeBegin * 8
+            guard po + 2 <= data.count else { continue }
+            map[acousticTrackN] = Int(u16(po))
+        }
+        trackTopic = map
+    }
+
+    // MARK: - 命名
+
+    private static let zhMap: [String: String] = [
+        "TOPIC_BLATHERING_ANYWHERE": "街头闲聊",
+        "TOPIC_BLATHERING_ANYWHERE_MALETARGET": "男路人闲聊",
+        "TOPIC_BLATHERING_ANYWHERE_FEMALETARGET": "女路人闲聊",
+        "TOPIC_BLATHERING2_ANYWHERE": "街头闲聊 2",
+        "TOPIC_LISTENING_AGITATED": "争执",
+        "TOPIC_LISTENING_COUPLE": "情侣对话",
+        "TOPIC_LISTENING_CREW_FEMALE": "女团伙",
+        "TOPIC_LISTENING_CREW_MALE": "男团伙",
+        "TOPIC_DANCER_LISTENING_W_PATRON": "舞女与客人"
+    ]
+
+    private static func shortName(_ raw: String) -> String {
+        if let zh = zhMap[raw] { return zh }
+        var s = raw
+        if s.hasPrefix("TOPIC_") { s.removeFirst(6) }
+        s = s.replacingOccurrences(of: "_", with: " ")
+        return s.lowercased()
+    }
+}

@@ -148,10 +148,21 @@ struct SubtitleStage: View {
                 .padding(.vertical, 3)
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(tag(line.pack))
-                    .font(.system(size: max(8, baseSize * 0.20), weight: .heavy))
-                    .kerning(1.1)
-                    .foregroundColor(color.opacity(0.85))
+                HStack(spacing: 6) {
+                    Text(tag(line.pack))
+                        .font(.system(size: max(8, baseSize * 0.20), weight: .heavy))
+                        .kerning(1.1)
+                        .foregroundColor(color.opacity(0.85))
+
+                    // NPC 才标话题；资源包没有 conversations.bin 时这里为空
+                    if line.pack == "npc",
+                       let topic = ConversationCatalog.shared.shortTopic(track: line.track) {
+                        Text("· \(topic)")
+                            .font(.system(size: max(8, baseSize * 0.19), weight: .medium))
+                            .foregroundColor(color.opacity(0.45))
+                            .lineLimit(1)
+                    }
+                }
 
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(line.body.isEmpty ? "（空）" : line.body)
