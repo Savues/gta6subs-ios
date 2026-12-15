@@ -121,14 +121,8 @@ struct ContentView: View {
                     wake()
                 }
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, 16)
             .padding(.vertical, 6)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(.ultraThinMaterial)
-                    .opacity(0.85)
-            )
-            .padding(.horizontal, 12)
             .padding(.top, safeTop + 2)
 
             Spacer(minLength: 0)
