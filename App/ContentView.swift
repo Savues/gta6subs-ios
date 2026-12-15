@@ -49,9 +49,9 @@ struct ContentView: View {
                 .padding(.bottom, stripHeight)
                 .animation(.easeInOut(duration: 0.34), value: chromeVisible)
 
-                HistoryStrip(lines: engine.lines, expanded: $historyExpanded, engine: engine, exclude: visibleIDs) { line in
-                    openConversation(line)
-                }
+                HistoryStrip(lines: engine.lines, expanded: $historyExpanded, engine: engine, exclude: visibleIDs,
+                             onSelect: { openConversation($0) },
+                             onWake: { wake() })
                 .frame(height: stripHeight)
                 .sheet(item: $conversation) { payload in
                     ConversationView(payload: payload)
@@ -60,9 +60,7 @@ struct ContentView: View {
                 chromeBar(safeTop: geo.safeAreaInsets.top)
                     .sheet(isPresented: $showAllHistory) { HistoryBrowserView() }
             }
-            .contentShape(Rectangle())
-            // 只有点空白处才唤出顶栏；滚动/拖动不再打断沉浸
-            .onTapGesture { wake() }
+            // 顶栏由底部历史条的标题唤出，画面里不再有点击区域
             .onReceive(chromeTicker) { _ in
                 if chromeVisible, Date().timeIntervalSince(lastTouch) > 4 {
                     withAnimation(.easeInOut(duration: 0.38)) { chromeVisible = false }

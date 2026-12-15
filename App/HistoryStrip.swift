@@ -8,6 +8,8 @@ struct HistoryStrip: View {
     /// 字幕区当前可见的行 id（由 SubtitleStage 实测得出），这里要排除
     var exclude: Set<UUID> = []
     var onSelect: ((SubtitleLine) -> Void)? = nil
+    /// 点历史条标题 → 唤出顶栏菜单
+    var onWake: (() -> Void)? = nil
     @ObservedObject private var clock = SirenClock.shared
 
     /// 去掉屏幕上正在显示的那些，再取最近 60 条；全量在「全部历史」里
@@ -17,27 +19,40 @@ struct HistoryStrip: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Button {
-                withAnimation(.easeInOut(duration: 0.22)) { expanded.toggle() }
-            } label: {
-                HStack(spacing: 6) {
-                    Text("历史")
-                        .font(.system(size: 10, weight: .semibold))
-                        .kerning(0.8)
-                        .foregroundColor(.white.opacity(0.34))
-                    Text("\(lines.count)")
-                        .font(.system(size: 10, design: .monospaced))
-                        .foregroundColor(.white.opacity(0.22))
-                    Spacer()
+            HStack(spacing: 0) {
+                // 点标题任意位置：唤出顶栏菜单
+                Button {
+                    onWake?()
+                } label: {
+                    HStack(spacing: 6) {
+                        Text("历史")
+                            .font(.system(size: 10, weight: .semibold))
+                            .kerning(0.8)
+                            .foregroundColor(.white.opacity(0.34))
+                        Text("\(lines.count)")
+                            .font(.system(size: 10, design: .monospaced))
+                            .foregroundColor(.white.opacity(0.22))
+                        Spacer()
+                    }
+                    .padding(.leading, 18)
+                    .frame(height: 26)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                // 右侧箭头：展开 / 收起
+                Button {
+                    withAnimation(.easeInOut(duration: 0.22)) { expanded.toggle() }
+                } label: {
                     Image(systemName: expanded ? "chevron.down" : "chevron.up")
                         .font(.system(size: 10, weight: .bold))
                         .foregroundColor(.white.opacity(0.35))
+                        .frame(width: 44, height: 26)
+                        .contentShape(Rectangle())
                 }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 7)
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .padding(.trailing, 8)
             }
-            .buttonStyle(.plain)
 
             if expanded {
                 ScrollView(.vertical, showsIndicators: false) {
