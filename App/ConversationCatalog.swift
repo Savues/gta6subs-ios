@@ -42,11 +42,13 @@ final class ConversationCatalog {
             return UInt16(data[o]) | (UInt16(data[o + 1]) << 8)
         }
 
-        let numTopics   = Int(u32(16))
-        let offTopics   = Int(u32(64))
-        let offClips    = Int(u32(84))
-        let offPlace    = Int(u32(92))
-        let offStrings  = Int(u32(96))
+        // 头部字段偏移（CnvHeader，128 字节）：num_topics@12 / off_topics@56 /
+        // off_clips@76 / off_placements@84 / off_strings@88
+        let numTopics   = Int(u32(12))
+        let offTopics   = Int(u32(56))
+        let offClips    = Int(u32(76))
+        let offPlace    = Int(u32(84))
+        let offStrings  = Int(u32(88))
 
         guard offTopics > 0, offClips > 0, offPlace > 0, offStrings > 0,
               offStrings < data.count else { return }
@@ -76,7 +78,7 @@ final class ConversationCatalog {
             guard o + 28 <= data.count else { break }
             let acousticTrackN = Int(u32(o))
             let placeBegin = Int(u32(o + 12))
-            let placeCount = Int(u16(o + 22))
+            let placeCount = Int(u16(o + 24))
             guard placeCount > 0 else { continue }
             let po = offPlace + placeBegin * 8
             guard po + 2 <= data.count else { continue }
