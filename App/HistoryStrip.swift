@@ -4,6 +4,7 @@ import SwiftUI
 struct HistoryStrip: View {
     let lines: [SubtitleLine]
     @Binding var expanded: Bool
+    var onSelect: ((SubtitleLine) -> Void)? = nil
     @ObservedObject private var clock = SirenClock.shared
 
     /// 底部条只保留最近 60 条，全量在「全部历史」里
@@ -38,7 +39,12 @@ struct HistoryStrip: View {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 16, alignment: .top)],
                               alignment: .leading, spacing: 0) {
                         ForEach(ordered) { line in
-                            entry(line)
+                            Button {
+                                onSelect?(line)
+                            } label: {
+                                entry(line)
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
                     .padding(.horizontal, 18)

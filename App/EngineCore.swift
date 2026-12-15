@@ -138,6 +138,23 @@ final class EngineCore: ObservableObject {
         restartTimer()
     }
 
+    /// 不启动识别也能查库（历史详情用）
+    func preparePacks() {
+        if packs.isEmpty {
+            packs = discoverPacks()
+            subtitles.configure(packs: packs)
+        }
+    }
+
+    /// 按 pack + track 取整段对话
+    func conversation(pack: String, track: Int) -> (title: String, cues: [SubtitleCue])? {
+        guard !pack.isEmpty, track > 0 else { return nil }
+        preparePacks()
+        let list = subtitles.allCues(packId: pack, track: track)
+        guard !list.isEmpty else { return nil }
+        return (subtitles.title(packId: pack, track: track), list)
+    }
+
     /// 启动时把最近的历史记录铺进列表（标记 restored，不参与警灯/计数）
     func restoreRecent(limit: Int) {
         guard lines.isEmpty, limit > 0 else { return }

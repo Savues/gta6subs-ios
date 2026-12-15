@@ -10,6 +10,7 @@ struct ContentView: View {
 
     @State private var showSettings = false
     @State private var showAllHistory = false
+    @State private var conversation: ConversationPayload?
     @State private var historyExpanded = true
     @State private var chromeVisible = true
     @State private var lastTouch = Date()
@@ -42,14 +43,26 @@ struct ContentView: View {
                 .padding(.bottom, stripHeight)
                 .animation(.easeInOut(duration: 0.34), value: chromeVisible)
 
-                HistoryStrip(lines: engine.lines, expanded: $historyExpanded)
-                    .frame(height: stripHeight)
+                HistoryStrip(lines: engine.lines, expanded: $historyExpanded) { line in
+                    if let c = engine.conversation(pack: line.pack, track: line.track) {
+                        conversation = ConversationPayload(pack: line.pack,
+                                                           track: line.track,
+                                                           title: c.title,
+                                                           cues: c.cues,
+                                                           highlight: line.zh)
+                    }
+                }
+                .frame(height: stripHeight)
+                .sheet(item: $conversation) { payload in
+                    ConversationView(payload: payload)
+                }
 
                 // 线只属于顶栏：顶栏淡出时一起消失，字幕直接吃满顶部
                 LevelLine(engine: engine, visible: chromeVisible)
                     .padding(.top, geo.safeAreaInsets.top + 42)
                     .frame(maxHeight: .infinity, alignment: .top)
                 chromeBar(safeTop: geo.safeAreaInsets.top)
+                    .sheet(isPresented: $showAllHistory) { HistoryBrowserView() }
             }
             .contentShape(Rectangle())
             .onTapGesture { wake() }
@@ -83,9 +96,6 @@ struct ContentView: View {
                     if autoMic, !engine.demoMode, !engine.view.running { engine.start() }
                 }
             }
-        }
-        .sheet(isPresented: $showAllHistory) {
-            HistoryBrowserView()
         }
         .sheet(isPresented: $showSettings) {
             SettingsSheet(engine: engine, stream: stream)
