@@ -54,6 +54,17 @@ enum PackLocator {
                 let fp = dir.appendingPathComponent("fp_index.bin")
                 let db = dir.appendingPathComponent("subtitles.sqlite")
                 guard fm.fileExists(atPath: fp.path), fm.fileExists(atPath: db.path) else { continue }
+
+                // 只认 manifest 里 id 与文件夹名一致的目录，
+                // 这样 npc.bak / 备份副本 之类不会被当成资源库
+                let manifest = dir.appendingPathComponent("manifest.json")
+                guard let data = try? Data(contentsOf: manifest),
+                      let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                      let declared = obj["id"] as? String,
+                      declared == id else {
+                    continue
+                }
+
                 seen.insert(id)
                 out.append(LocatedPack(id: id, dir: dir, source: root.source))
             }
