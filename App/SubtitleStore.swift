@@ -155,23 +155,41 @@ final class SubtitleStore {
     }
 
     /// 随机取一整段对话（一个 track 的全部 cue，按时序），演示模式用
-    func randomConversation(minCues: Int = 3, maxCues: Int = 14,
-                            minDuration: Double = 4, maxDuration: Double = 45)
+    func randomConversation()
         -> (pack: String, track: Int, title: String, cues: [SubtitleCue])? {
         lock.lock(); defer { lock.unlock() }
-        let ids = Array(databases.keys)
-        guard !ids.isEmpty else { return nil }
 
-        for _ in 0..<12 {
-            guard let pack = ids.randomElement(), let db = databases[pack] else { continue }
+        let available = Set(databases.keys)
+        guard !available.isEmpty else { return nil }
+
+        // 加权：NPC 对话最多，警频固定占三成，其余电台/音乐少量穿插
+        let weighted: [(String, Double)] = [
+            ("npc", 0.42), ("police", 0.32), ("radio", 0.16), ("music", 0.10)
+        ]
+        var candidates: [String] = []
+        for (id, w) in weighted where available.contains(id) {
+            candidates.append(contentsOf: Array(repeating: id, count: max(1, Int(w * 100))))
+        }
+        // 权重里没有的库（比如只装了部分资源）也补进来
+        for id in available where !weighted.contains(where: { $0.0 == id }) {
+            candidates.append(id)
+        }
+        guard !candidates.isEmpty else { return nil }
+
+        for _ in 0..<20 {
+            guard let pack = candidates.randomElement(), let db = databases[pack] else { continue }
+            // 警频是短报文：单句也算一段，时长门槛放低
+            let bounds: (minC: Int, maxC: Int, minD: Double, maxD: Double) =
+                pack == "police" ? (1, 6, 1.2, 20) : (3, 14, 4, 45)
+
             let maxN = db.trackCount()
             guard maxN > 0 else { continue }
             let track = Int.random(in: 1...maxN)
             let all = db.cues(forTrack: track).filter { !($0.zh.isEmpty && $0.src.isEmpty) }
-            guard all.count >= minCues, all.count <= maxCues else { continue }
+            guard all.count >= bounds.minC, all.count <= bounds.maxC else { continue }
             guard let first = all.first, let last = all.last else { continue }
             let span = last.end - first.start
-            guard span >= minDuration, span <= maxDuration else { continue }
+            guard span >= bounds.minD, span <= bounds.maxD else { continue }
             return (pack, track, db.title(forTrack: track), all)
         }
         return nil

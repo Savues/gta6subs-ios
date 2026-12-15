@@ -128,9 +128,21 @@ struct HistoryStrip: View {
 /// 底槽常驻（1pt，白 7%），填充段随音量伸缩。
 struct LevelDivider: View {
     @ObservedObject var engine: EngineCore
+    @ObservedObject private var siren = SirenClock.shared
 
     @State private var level: CGFloat = 0
     private let ticker = Timer.publish(every: 0.08, on: .main, in: .common).autoconnect()
+
+    /// 跟着当前字幕的来源走；警频用与竖条同相位的红蓝
+    private var accent: Color {
+        switch engine.view.packId {
+        case "police": return siren.policeColor.opacity(0.75)
+        case "npc":    return Color(red: 0.75, green: 0.85, blue: 0.55).opacity(0.65)
+        case "radio":  return Color(red: 0.96, green: 0.55, blue: 0.85).opacity(0.65)
+        case "music":  return Color(red: 0.71, green: 0.61, blue: 1.0).opacity(0.65)
+        default:       return Color.white.opacity(0.32)
+        }
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -139,13 +151,15 @@ struct LevelDivider: View {
                     .fill(Color.white.opacity(0.07))
                     .frame(height: 1)
                 Rectangle()
-                    .fill(Color.white.opacity(0.42))
+                    .fill(accent)
                     .frame(width: max(0, geo.size.width * level), height: 1)
             }
             .frame(maxHeight: .infinity, alignment: .top)
         }
         .frame(height: 2)
         .allowsHitTesting(false)
+        .animation(.easeInOut(duration: 0.3), value: engine.view.packId)
+        .animation(.easeInOut(duration: 0.3), value: siren.red)
         .onReceive(ticker) { _ in
             let raw: Double
             if engine.demoMode {
