@@ -149,6 +149,28 @@ final class SubtitleStore {
         return db.title(forTrack: track)
     }
 
+    /// 随机取一整段对话（一个 track 的全部 cue，按时序），演示模式用
+    func randomConversation(minCues: Int = 3, maxCues: Int = 14,
+                            minDuration: Double = 4, maxDuration: Double = 45)
+        -> (pack: String, track: Int, title: String, cues: [SubtitleCue])? {
+        let ids = Array(databases.keys)
+        guard !ids.isEmpty else { return nil }
+
+        for _ in 0..<12 {
+            guard let pack = ids.randomElement(), let db = databases[pack] else { continue }
+            let maxN = db.trackCount()
+            guard maxN > 0 else { continue }
+            let track = Int.random(in: 1...maxN)
+            let all = db.cues(forTrack: track).filter { !($0.zh.isEmpty && $0.src.isEmpty) }
+            guard all.count >= minCues, all.count <= maxCues else { continue }
+            guard let first = all.first, let last = all.last else { continue }
+            let span = last.end - first.start
+            guard span >= minDuration, span <= maxDuration else { continue }
+            return (pack, track, db.title(forTrack: track), all)
+        }
+        return nil
+    }
+
     /// 从已加载的字幕库里随机抽一条真实字幕（演示模式用）
     func randomLine() -> (pack: String, track: Int, title: String, cue: SubtitleCue)? {
         let ids = Array(databases.keys)

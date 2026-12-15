@@ -153,8 +153,12 @@ final class EngineCore: ObservableObject {
     // MARK: - 演示模式
 
     private var demoTimer: Timer?
-    private var demoIndex = 0
     private var demoCounts: [String: Int] = [:]
+    private var demoQueue: [SubtitleCue] = []
+    private var demoPack = ""
+    private var demoTitle = ""
+    private var demoTrack = 0
+    private var demoNextAt: TimeInterval = 0
 
     private static let demoScript: [(pack: String, title: String, zh: String, src: String)] = [
         ("police", "警用无线电 · 调度", "所有单位注意，东区发生一起武装抢劫，嫌疑人正驾车逃离。",
@@ -186,8 +190,9 @@ final class EngineCore: ObservableObject {
     func startDemo() {
         stop()
         demoMode = true
-        demoIndex = 0
         demoCounts.removeAll()
+        demoQueue.removeAll()
+        demoNextAt = 0
         lines.removeAll()
         view = EngineViewState()
         view.running = true
@@ -202,7 +207,7 @@ final class EngineCore: ObservableObject {
         }
 
         demoTimer?.invalidate()
-        demoTimer = Timer.scheduledTimer(withTimeInterval: 2.6, repeats: true) { [weak self] _ in
+        demoTimer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
             self?.tickDemo()
         }
         tickDemo()
@@ -212,8 +217,9 @@ final class EngineCore: ObservableObject {
         demoTimer?.invalidate()
         demoTimer = nil
         demoMode = false
-        demoIndex = 0
+        demoQueue.removeAll()
         demoCounts.removeAll()
+        demoNextAt = 0
         // 清空演示产生的字幕，否则会一直留在屏幕上
         lines.removeAll()
         lastLineKey = ""
@@ -223,35 +229,45 @@ final class EngineCore: ObservableObject {
         view.statusText = "演示已停止"
     }
 
+    /// 一段一段地播：随机取一个 track 的全部 cue，按真实时长逐句吐出，
+    /// 播完停顿 1.5 秒再换下一段（像真的在听对话）
     private func tickDemo() {
-        // 优先从真实库里随机抽（116 万条），抽不到再退回内置脚本
-        if let r = subtitles.randomLine() {
-            demoIndex += 1
-            let n = (demoCounts[r.cue.zh] ?? 0) + 1
-            demoCounts[r.cue.zh] = n
-            view.packId = r.pack
-            view.trackName = r.title
-            view.subtitle = r.cue.zh
-            view.sourceText = r.cue.src
-            view.repeatCount = n
-            view.position += 2.6
-            appendLine(pack: r.pack, track: r.track, zh: r.cue.zh, src: r.cue.src, count: n)
-            return
+        let now = Date().timeIntervalSince1970
+        guard now >= demoNextAt else { return }
+
+        if demoQueue.isEmpty {
+            if let c = subtitles.randomConversation() {
+                demoPack = c.pack
+                demoTrack = c.track
+                demoTitle = c.title
+                demoQueue = c.cues
+            } else {
+                guard !Self.demoScript.isEmpty else { return }
+                demoQueue = Self.demoScript.map {
+                    SubtitleCue(start: 0, end: 2.6, zh: $0.zh, src: $0.src, speaker: "")
+                }
+                demoPack = "npc"
+                demoTrack = 0
+                demoTitle = "内置示例"
+            }
+            guard !demoQueue.isEmpty else { return }
         }
 
-        guard !Self.demoScript.isEmpty else { return }
-        let entry = Self.demoScript[demoIndex % Self.demoScript.count]
-        demoIndex += 1
-        let n = (demoCounts[entry.zh] ?? 0) + 1
-        demoCounts[entry.zh] = n
+        let cue = demoQueue.removeFirst()
+        let n = (demoCounts[cue.zh] ?? 0) + 1
+        demoCounts[cue.zh] = n
 
-        view.packId = entry.pack
-        view.trackName = entry.title
-        view.subtitle = entry.zh
-        view.sourceText = entry.src
+        view.packId = demoPack
+        view.trackName = demoTitle
+        view.subtitle = cue.zh
+        view.sourceText = cue.src
         view.repeatCount = n
-        view.position += 2.6
-        appendLine(pack: entry.pack, track: demoIndex, zh: entry.zh, src: entry.src, count: n)
+        view.position += max(0.5, cue.end - cue.start)
+
+        appendLine(pack: demoPack, track: demoTrack, zh: cue.zh, src: cue.src, count: n)
+
+        let dur = max(0.9, min(5.0, cue.end - cue.start))
+        demoNextAt = now + dur + (demoQueue.isEmpty ? 1.5 : 0)
     }
 
     // MARK: - 识别参数
