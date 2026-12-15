@@ -8,6 +8,7 @@ struct ContentView: View {
     @AppStorage("auto.mic") private var autoMic = true
 
     @State private var showSettings = false
+    @State private var showAllHistory = false
     @State private var historyExpanded = true
     @State private var chromeVisible = true
     @State private var lastTouch = Date()
@@ -73,6 +74,9 @@ struct ContentView: View {
                 }
             }
         }
+        .sheet(isPresented: $showAllHistory) {
+            HistoryBrowserView()
+        }
         .sheet(isPresented: $showSettings) {
             SettingsSheet(engine: engine, stream: stream)
                 .environmentObject(store)
@@ -104,7 +108,11 @@ struct ContentView: View {
 
                 Spacer(minLength: 8)
 
-                CircleIconButton(systemName: "clock.arrow.circlepath", active: historyExpanded) {
+                CircleIconButton(systemName: "list.bullet.rectangle") {
+                    showAllHistory = true
+                    wake()
+                }
+                CircleIconButton(systemName: "rectangle.bottomthird.inset.filled", active: historyExpanded) {
                     withAnimation(.easeInOut(duration: 0.22)) { historyExpanded.toggle() }
                     wake()
                 }

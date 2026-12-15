@@ -4,7 +4,6 @@ import SwiftUI
 struct HistoryStrip: View {
     let lines: [SubtitleLine]
     @Binding var expanded: Bool
-    @State private var showAll = false
     @ObservedObject private var clock = SirenClock.shared
 
     private var ordered: [SubtitleLine] { Array(lines.reversed()) }
@@ -14,30 +13,21 @@ struct HistoryStrip: View {
             Button {
                 withAnimation(.easeInOut(duration: 0.22)) { expanded.toggle() }
             } label: {
-                HStack(spacing: 8) {
-                    Capsule()
-                        .fill(Color.white.opacity(0.16))
-                        .frame(width: 36, height: 3)
+                HStack(spacing: 6) {
+                    Text("历史")
+                        .font(.system(size: 10, weight: .semibold))
+                        .kerning(0.8)
+                        .foregroundColor(.white.opacity(0.34))
+                    Text("\(lines.count)")
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundColor(.white.opacity(0.22))
                     Spacer()
-                    Text("历史 \(lines.count)")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundColor(.white.opacity(0.32))
-                    Button {
-                        showAll = true
-                    } label: {
-                        Text("全部")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundColor(Color(red: 0.6, green: 0.78, blue: 1.0).opacity(0.85))
-                    }
-                    .buttonStyle(.plain)
                     Image(systemName: expanded ? "chevron.down" : "chevron.up")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundColor(.white.opacity(0.3))
-                    Spacer()
-                    Color.clear.frame(width: 36, height: 3)
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(.white.opacity(0.35))
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 7)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -56,7 +46,6 @@ struct HistoryStrip: View {
                 .transition(.opacity)
             }
         }
-        .sheet(isPresented: $showAll) { HistoryBrowserView() }
         .background(StripBackground())
         .overlay(alignment: .top) { Divider().overlay(Color.white.opacity(0.08)) }
     }
