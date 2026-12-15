@@ -149,6 +149,33 @@ final class HistoryLog {
         return out.reversed()
     }
 
+    /// 某一段对话里，玩家实际听到过（被识别过）的句子起始时间
+    func heardStarts(pack: String, track: Int, maxFiles: Int = 7) -> Set<Double> {
+        var out: Set<Double> = []
+        let fm = FileManager.default
+        let files = ((try? fm.contentsOfDirectory(at: docs,
+                                                  includingPropertiesForKeys: nil,
+                                                  options: [.skipsHiddenFiles])) ?? [])
+            .filter { $0.lastPathComponent.hasPrefix("subtitle-history-") && $0.pathExtension == "jsonl" }
+            .sorted { $0.lastPathComponent > $1.lastPathComponent }
+            .prefix(maxFiles)
+
+        let trackNeedle = "\"track\":\(track)"
+        let packNeedle = "\"pack\":\"\(pack)\""
+
+        for file in files {
+            guard let text = try? String(contentsOf: file, encoding: .utf8) else { continue }
+            for line in text.split(separator: "\n") {
+                guard line.contains(trackNeedle), line.contains(packNeedle) else { continue }
+                guard let d = line.data(using: .utf8),
+                      let obj = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
+                      let start = obj["start"] as? Double else { continue }
+                out.insert((start * 10).rounded() / 10)
+            }
+        }
+        return out
+    }
+
     // MARK: - 文件
 
     private func writeLine(_ json: Data, day: String) {

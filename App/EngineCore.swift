@@ -156,6 +156,11 @@ final class EngineCore: ObservableObject {
         return (subtitles.title(packId: pack, track: track), list)
     }
 
+    /// 这一段里玩家实际听到过哪些句子
+    func heardStarts(pack: String, track: Int) -> Set<Double> {
+        HistoryLog.shared.heardStarts(pack: pack, track: track)
+    }
+
     /// 启动时把最近的历史记录铺进列表（标记 restored，不参与警灯/计数）
     func restoreRecent(limit: Int) {
         guard lines.isEmpty, limit > 0 else { return }

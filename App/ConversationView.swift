@@ -9,6 +9,8 @@ struct ConversationPayload: Identifiable {
     let cues: [SubtitleCue]
     /// 点进来的那一句（用文本匹配定位高亮）
     let highlight: String
+    /// 这一段里实际听到过的句子起始时间（来自历史记录）
+    var heard: Set<Double> = []
 }
 
 /// 一整段对话的回放视图：从数据库里取出该 track 的全部分句，高亮用户点的那句。
@@ -91,7 +93,8 @@ struct ConversationView: View {
             Text(payload.title.isEmpty ? "—" : payload.title)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundColor(.white.opacity(0.85))
-            Text("\(payload.cues.count) 句 · \(String(format: "%.1f", duration)) 秒")
+            Text("\(payload.cues.count) 句 · \(String(format: "%.1f", duration)) 秒" +
+                 (heardCount > 0 ? " · 听过 \(heardCount) 句" : ""))
                 .font(.system(size: 11, design: .monospaced))
                 .foregroundColor(.white.opacity(0.35))
             Rectangle()
@@ -108,15 +111,29 @@ struct ConversationView: View {
         return max(0, last.end - first.start)
     }
 
+    private var heardCount: Int {
+        payload.cues.filter { isHeard($0) }.count
+    }
+
+    private func isHeard(_ cue: SubtitleCue) -> Bool {
+        payload.heard.contains { abs($0 - cue.start) < 0.05 }
+    }
+
     private func row(_ idx: Int, _ cue: SubtitleCue) -> some View {
         let isHit = cue.zh == payload.highlight
+        let heard = isHeard(cue)
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
                 Text(String(format: "%02d:%04.1f", Int(cue.start) / 60, cue.start.truncatingRemainder(dividingBy: 60)))
                     .font(.system(size: 9, design: .monospaced))
                     .foregroundColor(.white.opacity(0.22))
+                if heard {
+                    Circle()
+                        .fill(accent.opacity(0.9))
+                        .frame(width: 4, height: 4)
+                }
                 if isHit {
-                    Text("你听到的")
+                    Text("点开的这句")
                         .font(.system(size: 9, weight: .bold))
                         .padding(.horizontal, 5)
                         .padding(.vertical, 1)
@@ -127,13 +144,13 @@ struct ConversationView: View {
             if !cue.zh.isEmpty {
                 Text(cue.zh)
                     .font(.system(size: 15, weight: isHit ? .semibold : .regular))
-                    .foregroundColor(.white.opacity(isHit ? 0.95 : 0.72))
+                    .foregroundColor(.white.opacity(heard ? 0.92 : 0.42))
                     .fixedSize(horizontal: false, vertical: true)
             }
             if !cue.src.isEmpty, !cue.zh.isEmpty {
                 Text(cue.src)
                     .font(.system(size: 12))
-                    .foregroundColor(.white.opacity(isHit ? 0.55 : 0.30))
+                    .foregroundColor(.white.opacity(heard ? 0.52 : 0.24))
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

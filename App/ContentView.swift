@@ -36,9 +36,11 @@ struct ContentView: View {
                             .foregroundColor(.white.opacity(0.22))
                         Spacer()
                     } else {
-                        SubtitleStage(lines: engine.lines, baseSize: stageBase) { ids in
-                            if ids != visibleIDs { visibleIDs = ids }
-                        }
+                        SubtitleStage(lines: engine.lines, baseSize: stageBase,
+                                      onSelectLine: { openConversation($0) },
+                                      onVisibleChange: { ids in
+                                          if ids != visibleIDs { visibleIDs = ids }
+                                      })
                             .padding(.horizontal, 14)
                     }
                 }
@@ -48,13 +50,7 @@ struct ContentView: View {
                 .animation(.easeInOut(duration: 0.34), value: chromeVisible)
 
                 HistoryStrip(lines: engine.lines, expanded: $historyExpanded, engine: engine, exclude: visibleIDs) { line in
-                    if let c = engine.conversation(pack: line.pack, track: line.track) {
-                        conversation = ConversationPayload(pack: line.pack,
-                                                           track: line.track,
-                                                           title: c.title,
-                                                           cues: c.cues,
-                                                           highlight: line.zh)
-                    }
+                    openConversation(line)
                 }
                 .frame(height: stripHeight)
                 .sheet(item: $conversation) { payload in
@@ -101,6 +97,16 @@ struct ContentView: View {
             SettingsSheet(engine: engine, stream: stream)
                 .environmentObject(store)
         }
+    }
+
+    private func openConversation(_ line: SubtitleLine) {
+        guard let c = engine.conversation(pack: line.pack, track: line.track) else { return }
+        conversation = ConversationPayload(pack: line.pack,
+                                           track: line.track,
+                                           title: c.title,
+                                           cues: c.cues,
+                                           highlight: line.zh,
+                                           heard: engine.heardStarts(pack: line.pack, track: line.track))
     }
 
     // MARK: - 悬浮 chrome

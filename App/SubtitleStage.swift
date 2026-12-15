@@ -6,6 +6,8 @@ struct SubtitleStage: View {
     let lines: [SubtitleLine]
     var baseSize: CGFloat
     var isFullScreen: Bool = false
+    /// 点开某一行，查看它的完整对话
+    var onSelectLine: ((SubtitleLine) -> Void)? = nil
     /// 报告"当前真正可见"的行 id（按帧相交计算）
     var onVisibleChange: ((Set<UUID>) -> Void)? = nil
 
@@ -187,6 +189,8 @@ struct SubtitleStage: View {
         }
         .padding(.vertical, isCurrent ? 8 : 4)
         .padding(.horizontal, 10)
+        .contentShape(Rectangle())
+        .onTapGesture { onSelectLine?(line) }
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(isCurrent ? Color.white.opacity(0.035) : Color.clear)
