@@ -12,27 +12,24 @@ struct AudioMeter: View {
     private let ticker = Timer.publish(every: 0.1, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(alignment: .center, spacing: 10) {
-                if engine.view.stateLabel != "已锁定" {
-                    Text("\(engine.view.stateLabel) · \(Int(engine.view.levelDb)) dB")
-                        .font(.system(size: 10, weight: .medium, design: .monospaced))
-                        .foregroundColor(.white.opacity(0.30))
+        VStack(spacing: 5) {
+            HStack(alignment: .bottom, spacing: 2) {
+                ForEach(levels.indices, id: \.self) { i in
+                    Capsule()
+                        .fill(Color.white.opacity(0.14 + Double(levels[i]) * 0.34))
+                        .frame(width: 2, height: 3 + levels[i] * 13)
                 }
-                Spacer(minLength: 0)
-                HStack(alignment: .bottom, spacing: 2) {
-                    ForEach(levels.indices, id: \.self) { i in
-                        Capsule()
-                            .fill(Color.white.opacity(0.14 + Double(levels[i]) * 0.34))
-                            .frame(width: 2, height: 2 + levels[i] * 12)
-                    }
-                }
-                .frame(height: 16, alignment: .bottom)
             }
-            .padding(.horizontal, 16)
-            .padding(.top, safeTop + 6)
-            Spacer(minLength: 0)
+            .frame(height: 18, alignment: .bottom)
+
+            if engine.view.stateLabel != "已锁定" {
+                Text("\(engine.view.stateLabel) · \(Int(engine.view.levelDb)) dB")
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .foregroundColor(.white.opacity(0.30))
+            }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .padding(.top, safeTop + 8)
         .opacity(visible ? 1 : 0)
         .animation(.easeInOut(duration: 0.3), value: visible)
         .allowsHitTesting(false)

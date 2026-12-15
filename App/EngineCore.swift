@@ -207,6 +207,12 @@ final class EngineCore: ObservableObject {
         demoTimer?.invalidate()
         demoTimer = nil
         demoMode = false
+        demoIndex = 0
+        demoCounts.removeAll()
+        // 清空演示产生的字幕，否则会一直留在屏幕上
+        lines.removeAll()
+        lastLineKey = ""
+        view = EngineViewState()
         view.running = false
         view.stateLabel = "未启动"
         view.statusText = "演示已停止"
