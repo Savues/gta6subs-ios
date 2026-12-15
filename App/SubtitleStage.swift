@@ -77,17 +77,6 @@ struct SubtitleStage: View {
                 lastAutoID = lines.first?.id
                 snapToTop(proxy, animated: false)
             }
-            .overlay(alignment: .top) {
-                if isBrowsing {
-                    Text("浏览中 · 停手 \(Int(returnDelay)) 秒后回到最新")
-                        .font(.system(size: 10, weight: .medium))
-                        .padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(.ultraThinMaterial, in: Capsule())
-                        .foregroundColor(.white.opacity(0.6))
-                        .padding(.top, 2)
-                        .allowsHitTesting(false)
-                }
-            }
         }
         }
     }
