@@ -57,6 +57,15 @@ final class PackDatabase {
         return ""
     }
 
+    func trackCount() -> Int {
+        guard let db else { return 0 }
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, "select max(n) from tracks", -1, &stmt, nil) == SQLITE_OK else { return 0 }
+        defer { sqlite3_finalize(stmt) }
+        guard sqlite3_step(stmt) == SQLITE_ROW else { return 0 }
+        return Int(sqlite3_column_int64(stmt, 0))
+    }
+
     func cues(forTrack n: Int) -> [SubtitleCue] {
         guard let db else { return [] }
         let sql: String
@@ -138,6 +147,22 @@ final class SubtitleStore {
         guard let db = databases[packId] else { return packId }
         if packId == "police" { return "警察无线电" }
         return db.title(forTrack: track)
+    }
+
+    /// 从已加载的字幕库里随机抽一条真实字幕（演示模式用）
+    func randomLine() -> (pack: String, track: Int, title: String, cue: SubtitleCue)? {
+        let ids = Array(databases.keys)
+        guard !ids.isEmpty else { return nil }
+        for _ in 0..<10 {
+            guard let pack = ids.randomElement(), let db = databases[pack] else { continue }
+            let maxN = db.trackCount()
+            guard maxN > 0 else { continue }
+            let track = Int.random(in: 1...maxN)
+            guard let cue = db.cues(forTrack: track).randomElement() else { continue }
+            if cue.zh.isEmpty && cue.src.isEmpty { continue }
+            return (pack, track, db.title(forTrack: track), cue)
+        }
+        return nil
     }
 
     func cue(packId: String, track: Int, position: Double) -> SubtitleCue? {

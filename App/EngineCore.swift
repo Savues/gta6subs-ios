@@ -196,6 +196,11 @@ final class EngineCore: ObservableObject {
         view.levelDb = -32
         view.confidence = 0.92
 
+        if packs.isEmpty {
+            packs = discoverPacks()
+            subtitles.configure(packs: packs)
+        }
+
         demoTimer?.invalidate()
         demoTimer = Timer.scheduledTimer(withTimeInterval: 2.6, repeats: true) { [weak self] _ in
             self?.tickDemo()
@@ -219,6 +224,21 @@ final class EngineCore: ObservableObject {
     }
 
     private func tickDemo() {
+        // 优先从真实库里随机抽（116 万条），抽不到再退回内置脚本
+        if let r = subtitles.randomLine() {
+            demoIndex += 1
+            let n = (demoCounts[r.cue.zh] ?? 0) + 1
+            demoCounts[r.cue.zh] = n
+            view.packId = r.pack
+            view.trackName = r.title
+            view.subtitle = r.cue.zh
+            view.sourceText = r.cue.src
+            view.repeatCount = n
+            view.position += 2.6
+            appendLine(pack: r.pack, track: r.track, zh: r.cue.zh, src: r.cue.src, count: n)
+            return
+        }
+
         guard !Self.demoScript.isEmpty else { return }
         let entry = Self.demoScript[demoIndex % Self.demoScript.count]
         demoIndex += 1

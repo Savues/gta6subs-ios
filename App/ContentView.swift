@@ -38,16 +38,16 @@ struct ContentView: View {
                     }
                 }
                 // 内容避让 = 安全区 + 胶囊高度；chrome 淡出后只留安全区
-                // 状态栏 → 电平线 → 第一条字幕，留出 18pt 的缝
-                .padding(.top, geo.safeAreaInsets.top + (chromeVisible ? 64 : 26))
+                .padding(.top, geo.safeAreaInsets.top + (chromeVisible ? 46 : 6))
                 .padding(.bottom, stripHeight)
                 .animation(.easeInOut(duration: 0.34), value: chromeVisible)
 
                 HistoryStrip(lines: engine.lines, expanded: $historyExpanded)
                     .frame(height: stripHeight)
 
+                // 线画在已有留白里：顶栏可见时贴在缝的底部，顶栏隐藏时贴到最上面（落在首行行内留白）
                 LevelLine(engine: engine, visible: true)
-                    .padding(.top, geo.safeAreaInsets.top + (chromeVisible ? 46 : 8))
+                    .padding(.top, geo.safeAreaInsets.top + (chromeVisible ? 40 : 2))
                     .frame(maxHeight: .infinity, alignment: .top)
                 chromeBar(safeTop: geo.safeAreaInsets.top)
             }
