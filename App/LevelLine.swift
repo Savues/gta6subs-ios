@@ -34,7 +34,17 @@ struct LevelLine: View {
         .animation(.easeOut(duration: 0.25), value: visible)
         .allowsHitTesting(false)
         .onReceive(ticker) { _ in
-            let raw = max(0, min(1, (engine.view.levelDb + 58) / 42))
+            let raw: Double
+            if engine.demoMode {
+                // 演示模式没有真实音频，合成一段像说话的起伏（约 3 秒一句的节奏）
+                let t = Date().timeIntervalSinceReferenceDate
+                let phrase = sin(t * 0.62) * 0.5 + 0.5          // 0..1 句间起伏
+                let syllable = sin(t * 7.3) * 0.12               // 音节抖动
+                let jitter = Double.random(in: -0.05...0.05)
+                raw = max(0.03, min(1, 0.12 + phrase * 0.72 + syllable + jitter))
+            } else {
+                raw = max(0, min(1, (engine.view.levelDb + 58) / 42))
+            }
             level += (CGFloat(raw) - level) * 0.35
             peak = max(peak - 0.012, level)
         }
