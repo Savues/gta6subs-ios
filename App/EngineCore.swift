@@ -159,6 +159,8 @@ final class EngineCore: ObservableObject {
     private var demoTitle = ""
     private var demoTrack = 0
     private var demoNextAt: TimeInterval = 0
+    /// 进入演示前的字幕快照，退出时还原
+    private var preDemoLines: [SubtitleLine] = []
 
     private static let demoScript: [(pack: String, title: String, zh: String, src: String)] = [
         ("police", "警用无线电 · 调度", "所有单位注意，东区发生一起武装抢劫，嫌疑人正驾车逃离。",
@@ -189,6 +191,7 @@ final class EngineCore: ObservableObject {
 
     func startDemo() {
         stop()
+        preDemoLines = lines          // 先存现场
         demoMode = true
         demoCounts.removeAll()
         demoQueue.removeAll()
@@ -220,9 +223,18 @@ final class EngineCore: ObservableObject {
         demoQueue.removeAll()
         demoCounts.removeAll()
         demoNextAt = 0
-        // 清空演示产生的字幕，否则会一直留在屏幕上
-        lines.removeAll()
         lastLineKey = ""
+
+        // 还原演示前的字幕；如果本来就没有，就从历史文件铺最近 60 条
+        if preDemoLines.isEmpty {
+            lines.removeAll()
+            let back = HistoryLog.shared.recent(limit: 60)
+            if !back.isEmpty { lines = back }
+        } else {
+            lines = preDemoLines
+        }
+        preDemoLines.removeAll()
+
         view = EngineViewState()
         view.running = false
         view.stateLabel = "未启动"

@@ -38,16 +38,16 @@ struct ContentView: View {
                     }
                 }
                 // 内容避让 = 安全区 + 胶囊高度；chrome 淡出后只留安全区
-                .padding(.top, geo.safeAreaInsets.top + (chromeVisible ? 46 : 6))
+                .padding(.top, geo.safeAreaInsets.top + (chromeVisible ? 48 : 6))
                 .padding(.bottom, stripHeight)
                 .animation(.easeInOut(duration: 0.34), value: chromeVisible)
 
                 HistoryStrip(lines: engine.lines, expanded: $historyExpanded)
                     .frame(height: stripHeight)
 
-                // 线画在已有留白里：顶栏可见时贴在缝的底部，顶栏隐藏时贴到最上面（落在首行行内留白）
-                LevelLine(engine: engine, visible: true)
-                    .padding(.top, geo.safeAreaInsets.top + (chromeVisible ? 40 : 2))
+                // 线只属于顶栏：顶栏淡出时一起消失，字幕直接吃满顶部
+                LevelLine(engine: engine, visible: chromeVisible)
+                    .padding(.top, geo.safeAreaInsets.top + 42)
                     .frame(maxHeight: .infinity, alignment: .top)
                 chromeBar(safeTop: geo.safeAreaInsets.top)
             }
@@ -128,7 +128,7 @@ struct ContentView: View {
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 6)
+            .padding(.vertical, 4)
             .padding(.top, safeTop + 2)
 
             Spacer(minLength: 0)
