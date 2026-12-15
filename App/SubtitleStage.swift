@@ -1,0 +1,138 @@
+import SwiftUI
+
+/// 沉浸式字幕区：新字幕在最上面，旧的自然下移。
+/// 字号四档独立可调（当前中/英、历史中/英），警频竖条全部同相位红蓝交替。
+struct SubtitleStage: View {
+    let lines: [SubtitleLine]
+    var baseSize: CGFloat
+    var isFullScreen: Bool = false
+
+    @AppStorage("font.cur.zh") private var curZh: Double = 1.0
+    @AppStorage("font.cur.en") private var curEn: Double = 0.52
+    @AppStorage("font.old.zh") private var oldZh: Double = 0.72
+    @AppStorage("font.old.en") private var oldEn: Double = 0.40
+    @AppStorage("returnDelay") private var returnDelay: Double = 3.0
+
+    @State private var browsingUntil: Date = .distantPast
+    @State private var sirenRed = true
+    @State private var lastAutoCount = -1
+
+    private let ticker = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
+    private let siren = Timer.publish(every: 1.0, on: .main, in: .common).autoconnect()
+
+    private var isBrowsing: Bool { browsingUntil > Date() }
+    private var ordered: [SubtitleLine] { lines.reversed() }
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.vertical, showsIndicators: false) {
+                LazyVStack(alignment: .leading, spacing: isFullScreen ? 10 : 7) {
+                    ForEach(Array(ordered.enumerated()), id: \.element.id) { idx, line in
+                        row(line, isCurrent: idx == 0)
+                            .id(line.id)
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 4)
+                    .onChanged { _ in browsingUntil = Date().addingTimeInterval(returnDelay) }
+            )
+            .onChange(of: lines.count) { count in
+                guard !isBrowsing, count != lastAutoCount, let top = ordered.first else { return }
+                lastAutoCount = count
+                withAnimation(.easeOut(duration: 0.18)) { proxy.scrollTo(top.id, anchor: .top) }
+            }
+            .onReceive(ticker) { _ in
+                guard !isBrowsing, let top = ordered.first, lastAutoCount != lines.count else { return }
+                lastAutoCount = lines.count
+                withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(top.id, anchor: .top) }
+            }
+            .onReceive(siren) { _ in
+                if lines.contains(where: { $0.pack == "police" }) { sirenRed.toggle() }
+            }
+            .onAppear {
+                lastAutoCount = lines.count
+                if let top = ordered.first { proxy.scrollTo(top.id, anchor: .top) }
+            }
+            .overlay(alignment: .top) {
+                if isBrowsing {
+                    Text("浏览中 · 停手 \(Int(returnDelay)) 秒后回到最新")
+                        .font(.system(size: 10, weight: .medium))
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(.ultraThinMaterial, in: Capsule())
+                        .foregroundColor(.white.opacity(0.6))
+                        .padding(.top, 2)
+                        .allowsHitTesting(false)
+                }
+            }
+        }
+    }
+
+    private func barColor(_ pack: String) -> Color {
+        switch pack {
+        case "police": return sirenRed ? Color(red: 1.0, green: 0.27, blue: 0.23) : Color(red: 0.04, green: 0.52, blue: 1.0)
+        case "npc": return Color(red: 0.75, green: 0.85, blue: 0.55)
+        case "radio": return Color(red: 0.96, green: 0.55, blue: 0.85)
+        case "music": return Color(red: 0.71, green: 0.61, blue: 1.0)
+        default: return .gray
+        }
+    }
+
+    private func tag(_ pack: String) -> String {
+        switch pack {
+        case "police": return "POLICE RADIO"
+        case "npc": return "NPC CHAT"
+        case "radio": return "RADIO NEWS"
+        case "music": return "MUSIC"
+        default: return pack.uppercased()
+        }
+    }
+
+    @ViewBuilder
+    private func row(_ line: SubtitleLine, isCurrent: Bool) -> some View {
+        let color = barColor(line.pack)
+        let zhSize = baseSize * (isCurrent ? curZh : oldZh)
+        let enSize = baseSize * (isCurrent ? curEn : oldEn)
+
+        HStack(alignment: .top, spacing: 10) {
+            RoundedRectangle(cornerRadius: 2.5)
+                .fill(color)
+                .frame(width: 5)
+                .padding(.vertical, 3)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(tag(line.pack))
+                    .font(.system(size: max(8, baseSize * 0.20), weight: .heavy))
+                    .kerning(1.1)
+                    .foregroundColor(color.opacity(0.85))
+
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(line.body.isEmpty ? "（空）" : line.body)
+                        .font(.system(size: zhSize, weight: isCurrent ? .bold : .regular))
+                        .foregroundColor(.white.opacity(isCurrent ? 1.0 : 0.40))
+                        .fixedSize(horizontal: false, vertical: true)
+                    if line.count >= 2 {
+                        Text("×\(line.count)")
+                            .font(.system(size: max(9, baseSize * 0.24), weight: .bold, design: .monospaced))
+                            .foregroundColor(.orange.opacity(isCurrent ? 0.95 : 0.5))
+                    }
+                }
+
+                if !line.zh.isEmpty, !line.src.isEmpty {
+                    Text(line.src)
+                        .font(.system(size: enSize))
+                        .foregroundColor(.white.opacity(isCurrent ? 0.58 : 0.26))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, isCurrent ? 8 : 4)
+        .padding(.horizontal, 10)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(isCurrent ? Color.white.opacity(0.035) : Color.clear)
+        )
+    }
+}

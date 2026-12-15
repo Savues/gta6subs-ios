@@ -96,7 +96,7 @@ struct FullScreenSubtitles: View {
                     .foregroundColor(.white)
                     .frame(maxWidth: .infinity)
             } else {
-                LiveSubtitleView(lines: lines, baseSize: baseSize, visibleRows: 3.4, isFullScreen: true)
+                SubtitleStage(lines: lines, baseSize: baseSize, isFullScreen: true)
             }
 
             if state.hasSecondary {

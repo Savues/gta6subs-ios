@@ -1,0 +1,266 @@
+import SwiftUI
+import UIKit
+
+/// 所有设置集中在这里，主界面只留字幕和历史。
+struct SettingsSheet: View {
+    @ObservedObject var engine: EngineCore
+    @ObservedObject var stream: StreamController
+    @EnvironmentObject var store: PackStore
+    @Environment(\.dismiss) private var dismiss
+
+    @AppStorage("font.cur.zh") private var curZh: Double = 1.0
+    @AppStorage("font.cur.en") private var curEn: Double = 0.52
+    @AppStorage("font.old.zh") private var oldZh: Double = 0.72
+    @AppStorage("font.old.en") private var oldEn: Double = 0.40
+    @AppStorage("returnDelay") private var returnDelay: Double = 3.0
+
+    @State private var host = ""
+    @State private var psnId = ""
+    @State private var pin = ""
+    @State private var presetIndex: Int = RecognitionSettings.presetIndex
+    @State private var micGain: Double = RecognitionSettings.micGain
+    @State private var silenceDb: Double = RecognitionSettings.silenceDb
+
+    private let accent = Color(red: 0.42, green: 0.68, blue: 1.0)
+
+    var body: some View {
+        NavigationView {
+            ScrollView {
+                VStack(spacing: 16) {
+                    controlCard
+                    fontCard
+                    tuningCard
+                    streamCard
+                    packCard
+                }
+                .padding(16)
+            }
+            .background(
+                LinearGradient(colors: [Color(red: 0.06, green: 0.07, blue: 0.12),
+                                        Color(red: 0.05, green: 0.05, blue: 0.09)],
+                               startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea()
+            )
+            .navigationTitle("设置")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("完成") { dismiss() }
+                }
+            }
+        }
+        .preferredColorScheme(.dark)
+    }
+
+    // MARK: - 控制
+
+    private var controlCard: some View {
+        card("运行") {
+            Text(engine.view.statusText)
+                .font(.system(size: 12))
+                .foregroundColor(engine.view.running ? Color(red: 0.45, green: 0.9, blue: 0.6) : .white.opacity(0.35))
+
+            HStack(spacing: 10) {
+                Button("麦克风识别") { engine.start() }
+                    .buttonStyle(GlassButtonStyle(tint: .white.opacity(0.12)))
+                Button("停止全部") {
+                    engine.stop()
+                    stream.stop()
+                }
+                .buttonStyle(GlassButtonStyle(tint: .white.opacity(0.12)))
+            }
+
+            Toggle(isOn: Binding(get: { engine.demoMode },
+                                 set: { on in
+                                     if on { engine.startDemo() } else { engine.stopDemo() }
+                                 })) {
+                Text("演示模式（不采集音频）")
+                    .font(.system(size: 13))
+                    .foregroundColor(.white.opacity(0.8))
+            }
+            .tint(accent)
+        }
+    }
+
+    // MARK: - 字号
+
+    private var fontCard: some View {
+        card("字号") {
+            slider("当前 · 中文", value: $curZh, range: 0.6...1.8, step: 0.02)
+            slider("当前 · 英文", value: $curEn, range: 0.2...1.0, step: 0.02)
+            slider("历史 · 中文", value: $oldZh, range: 0.35...1.0, step: 0.02)
+            slider("历史 · 英文", value: $oldEn, range: 0.15...0.8, step: 0.02)
+            Divider().overlay(Color.white.opacity(0.08))
+            slider("回跳延迟", value: $returnDelay, range: 1...8, step: 0.5, suffix: "s")
+            Text("四个系数都相对基准字号（按屏幕高度算）。上滑回看，停手后按延迟回到最新。")
+                .font(.system(size: 11))
+                .foregroundColor(.white.opacity(0.3))
+        }
+    }
+
+    // MARK: - 识别参数
+
+    private var tuningCard: some View {
+        card("识别参数") {
+            Text(RecognitionSettings.summary)
+                .font(.system(size: 11, design: .monospaced))
+                .foregroundColor(.white.opacity(0.38))
+
+            Picker("", selection: $presetIndex) {
+                ForEach(RecognitionSettings.presets) { p in
+                    Text(p.name).tag(p.id)
+                }
+            }
+            .pickerStyle(.segmented)
+            .onChange(of: presetIndex) { value in
+                RecognitionSettings.presetIndex = value
+                engine.applyTuningNow()
+            }
+
+            slider("麦克风增益", value: $micGain, range: 0.5...6.0, step: 0.1) {
+                RecognitionSettings.micGain = micGain
+                engine.applyTuningNow()
+            }
+            slider("静音阈值", value: $silenceDb, range: -90 ... -40, step: 1, suffix: "dB") {
+                RecognitionSettings.silenceDb = silenceDb
+                engine.applyTuningNow()
+            }
+        }
+    }
+
+    // MARK: - 串流
+
+    private var streamCard: some View {
+        card("PS5 串流（只用音频）") {
+            HStack {
+                Text(stream.streaming ? "串流中" : (stream.registered ? "已注册" : "未连接"))
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundColor(stream.streaming ? Color(red: 0.45, green: 0.9, blue: 0.6) : .white.opacity(0.35))
+                Spacer()
+            }
+
+            field("PS5 的 IPv4", text: $host, keyboard: .numbersAndPunctuation)
+            field("PSN Account-ID（Base64 或十进制）", text: $psnId)
+            field("配对码 PIN（8 位）", text: $pin, keyboard: .numberPad)
+
+            Text(stream.status)
+                .font(.system(size: 12))
+                .foregroundColor(.white.opacity(0.5))
+
+            HStack(spacing: 10) {
+                Button("注册") { stream.register(host: host, psnId: psnId, pin: pin) }
+                    .buttonStyle(GlassButtonStyle(tint: .white.opacity(0.12)))
+                Button("连接并出字幕") { stream.connect(host: host, psnId: psnId) }
+                    .buttonStyle(GlassButtonStyle(tint: accent.opacity(0.35)))
+                Button("断开") { stream.stop() }
+                    .buttonStyle(GlassButtonStyle(tint: .white.opacity(0.12)))
+            }
+
+            if !stream.registKeyHex.isEmpty {
+                Text("regist key: \(stream.registKeyHex)")
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundColor(.white.opacity(0.3))
+                    .textSelection(.enabled)
+            }
+
+            if !stream.logLines.isEmpty {
+                VStack(alignment: .leading, spacing: 3) {
+                    ForEach(Array(stream.logLines.suffix(6).enumerated()), id: \.offset) { _, line in
+                        Text(line)
+                            .font(.system(size: 10, design: .monospaced))
+                            .foregroundColor(.white.opacity(0.3))
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - 资源
+
+    private var packCard: some View {
+        card("资源库") {
+            Text(store.summary)
+                .font(.system(size: 11))
+                .foregroundColor(.white.opacity(0.35))
+            if store.packs.isEmpty {
+                Text(store.lastError.isEmpty ? "没有找到资源库" : store.lastError)
+                    .font(.system(size: 12))
+                    .foregroundColor(.white.opacity(0.4))
+            } else {
+                ForEach(store.packs) { pack in
+                    HStack(spacing: 6) {
+                        Text(pack.id).font(.system(size: 13, weight: .medium))
+                        Text(pack.source == "Documents" ? "容器内" : "包内")
+                            .font(.system(size: 9, weight: .bold))
+                            .padding(.horizontal, 5).padding(.vertical, 1)
+                            .background(Color.white.opacity(0.12), in: Capsule())
+                            .foregroundColor(.white.opacity(0.5))
+                        Spacer()
+                        Text("\(pack.files.count) 文件 · \(pack.sizeText)")
+                            .font(.system(size: 11))
+                            .foregroundColor(.white.opacity(0.35))
+                    }
+                }
+            }
+            Button("重新扫描") { store.reload() }
+                .buttonStyle(GlassButtonStyle(tint: .white.opacity(0.12)))
+        }
+    }
+
+    // MARK: - 组件
+
+    private func card<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title)
+                .font(.system(size: 12, weight: .semibold))
+                .kerning(0.4)
+                .foregroundColor(.white.opacity(0.45))
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .stroke(Color.white.opacity(0.08), lineWidth: 1)
+                )
+        )
+    }
+
+    private func slider(_ label: String, value: Binding<Double>,
+                        range: ClosedRange<Double>, step: Double,
+                        suffix: String = "%",
+                        onChange: (() -> Void)? = nil) -> some View {
+        VStack(spacing: 2) {
+            HStack {
+                Text(label).font(.system(size: 12)).foregroundColor(.white.opacity(0.6))
+                Spacer()
+                Text(suffix == "%" ? String(format: "%.0f%%", value.wrappedValue * 100)
+                                   : String(format: "%.1f%@", value.wrappedValue, suffix))
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundColor(.white.opacity(0.5))
+            }
+            Slider(value: value, in: range, step: step)
+                .tint(accent)
+                .onChange(of: value.wrappedValue) { _ in onChange?() }
+        }
+    }
+
+    @ViewBuilder
+    private func field(_ placeholder: String, text: Binding<String>,
+                       keyboard: UIKeyboardType = .default) -> some View {
+        TextField("", text: text, prompt: Text(placeholder).foregroundColor(.white.opacity(0.3)))
+            .font(.system(size: 13))
+            .keyboardType(keyboard)
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(.never)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Color.white.opacity(0.06))
+            )
+    }
+}
