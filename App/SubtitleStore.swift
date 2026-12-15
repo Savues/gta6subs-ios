@@ -197,7 +197,7 @@ final class SubtitleStore {
     /// 取整段对话的全部分句（历史详情用）
     func allCues(packId: String, track: Int) -> [SubtitleCue] {
         lock.lock(); defer { lock.unlock() }
-        cues(packId: packId, track: track)
+        return cues(packId: packId, track: track)
     }
 
     func cue(packId: String, track: Int, position: Double) -> SubtitleCue? {
