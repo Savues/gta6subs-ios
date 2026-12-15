@@ -35,6 +35,7 @@ struct SubtitleStage: View {
                     }
                 }
                 .padding(.vertical, 4)
+                .animation(.spring(response: 0.40, dampingFraction: 0.86), value: lines.first?.id)
             }
             .simultaneousGesture(
                 DragGesture(minimumDistance: 4)
@@ -75,7 +76,7 @@ struct SubtitleStage: View {
         let id = top.id
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) {
             if animated {
-                withAnimation(.easeOut(duration: 0.18)) {
+                withAnimation(.easeInOut(duration: 0.32)) {
                     proxy.scrollTo(id, anchor: .top)
                 }
             } else {
@@ -158,6 +159,11 @@ struct SubtitleStage: View {
         }
         .padding(.vertical, isCurrent ? 8 : 4)
         .padding(.horizontal, 10)
+        .transition(.asymmetric(
+            insertion: .offset(y: -16).combined(with: .opacity),
+            removal: .opacity
+        ))
+        .animation(.easeOut(duration: 0.24), value: isCurrent)
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(isCurrent ? Color.white.opacity(0.035) : Color.clear)
