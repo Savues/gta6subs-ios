@@ -10,8 +10,7 @@ struct SettingsSheet: View {
 
     @AppStorage("font.cur.zh") private var curZh: Double = 1.0
     @AppStorage("font.cur.en") private var curEn: Double = 0.52
-    @AppStorage("font.old.zh") private var oldZh: Double = 0.72
-    @AppStorage("font.old.en") private var oldEn: Double = 0.40
+    @AppStorage("dimOpacity") private var dimOpacity: Double = 0.40
     @AppStorage("returnDelay") private var returnDelay: Double = 3.0
 
     @AppStorage("bg.mode") private var bgMode: Int = 2
@@ -119,8 +118,7 @@ struct SettingsSheet: View {
         card("字号") {
             slider("当前 · 中文", value: $curZh, range: 0.6...1.8, step: 0.02)
             slider("当前 · 英文", value: $curEn, range: 0.2...1.0, step: 0.02)
-            slider("历史 · 中文", value: $oldZh, range: 0.35...1.0, step: 0.02)
-            slider("历史 · 英文", value: $oldEn, range: 0.15...0.8, step: 0.02)
+            slider("历史行亮度", value: $dimOpacity, range: 0.15...0.8, step: 0.02)
             Divider().overlay(Color.white.opacity(0.08))
             slider("回跳延迟", value: $returnDelay, range: 1...8, step: 0.5, suffix: "s")
             Text("四个系数都相对基准字号（按屏幕高度算）。上滑回看，停手后按延迟回到最新。")

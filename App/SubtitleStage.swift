@@ -12,6 +12,7 @@ struct SubtitleStage: View {
     @AppStorage("font.old.zh") private var oldZh: Double = 0.72
     @AppStorage("font.old.en") private var oldEn: Double = 0.40
     @AppStorage("returnDelay") private var returnDelay: Double = 3.0
+    @AppStorage("dimOpacity") private var dimOpacity: Double = 0.40
 
     @State private var browsingUntil: Date = .distantPast
     @ObservedObject private var clock = SirenClock.shared
@@ -35,7 +36,7 @@ struct SubtitleStage: View {
                     }
                 }
                 .padding(.vertical, 4)
-                .animation(.spring(response: 0.40, dampingFraction: 0.86), value: lines.first?.id)
+                .animation(.easeOut(duration: 0.22), value: lines.first?.id)
             }
             .simultaneousGesture(
                 DragGesture(minimumDistance: 4)
@@ -121,8 +122,10 @@ struct SubtitleStage: View {
     @ViewBuilder
     private func row(_ line: SubtitleLine, isCurrent: Bool) -> some View {
         let color = barColor(line.pack, restored: line.restored)
-        let zhSize = baseSize * (isCurrent ? curZh : oldZh)
-        let enSize = baseSize * (isCurrent ? curEn : oldEn)
+        // 字号统一：避免旧行缩小导致的重排动画（iMessage 式）
+        let zhSize = baseSize * curZh
+        let enSize = baseSize * curEn
+        let dim: Double = isCurrent ? 1.0 : max(0.18, min(0.8, dimOpacity))
 
         HStack(alignment: .top, spacing: 10) {
             RoundedRectangle(cornerRadius: 2.5)
@@ -139,7 +142,7 @@ struct SubtitleStage: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(line.body.isEmpty ? "（空）" : line.body)
                         .font(.system(size: zhSize, weight: isCurrent ? .bold : .regular))
-                        .foregroundColor(.white.opacity(isCurrent ? 1.0 : 0.40))
+                        .foregroundColor(.white.opacity(dim))
                         .fixedSize(horizontal: false, vertical: true)
                     if line.count >= 2, !line.restored {
                         Text("×\(line.count)")
@@ -151,7 +154,7 @@ struct SubtitleStage: View {
                 if !line.zh.isEmpty, !line.src.isEmpty {
                     Text(line.src)
                         .font(.system(size: enSize))
-                        .foregroundColor(.white.opacity(isCurrent ? 0.58 : 0.26))
+                        .foregroundColor(.white.opacity(dim * 0.55))
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -160,10 +163,9 @@ struct SubtitleStage: View {
         .padding(.vertical, isCurrent ? 8 : 4)
         .padding(.horizontal, 10)
         .transition(.asymmetric(
-            insertion: .offset(y: -16).combined(with: .opacity),
+            insertion: .offset(y: -10).combined(with: .opacity),
             removal: .opacity
         ))
-        .animation(.easeOut(duration: 0.24), value: isCurrent)
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(isCurrent ? Color.white.opacity(0.035) : Color.clear)
