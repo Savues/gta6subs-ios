@@ -69,6 +69,8 @@ struct ContentView: View {
             }
         }
         .preferredColorScheme(.dark)
+        // 提示系统隐藏底部 Home 指示条（iOS 16+）。系统仍会在触摸时短暂显示
+        .persistentSystemOverlays(.hidden)
         .onAppear {
             store.reload()
             stream.engine = engine
