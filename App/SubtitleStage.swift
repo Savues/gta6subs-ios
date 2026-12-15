@@ -14,11 +14,10 @@ struct SubtitleStage: View {
     @AppStorage("returnDelay") private var returnDelay: Double = 3.0
 
     @State private var browsingUntil: Date = .distantPast
-    @State private var sirenRed = true
+    @ObservedObject private var clock = SirenClock.shared
     @State private var lastAutoID: UUID?
 
     private let ticker = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
-    private let siren = Timer.publish(every: 1.0, on: .main, in: .common).autoconnect()
 
     private var isBrowsing: Bool { browsingUntil > Date() }
     private var ordered: [SubtitleLine] { lines.reversed() }
@@ -47,9 +46,6 @@ struct SubtitleStage: View {
                 guard !isBrowsing, lastAutoID != lines.first?.id else { return }
                 lastAutoID = lines.first?.id
                 snapToTop(proxy, animated: true)
-            }
-            .onReceive(siren) { _ in
-                if lines.contains(where: { $0.pack == "police" }) { sirenRed.toggle() }
             }
             .onAppear {
                 lastAutoID = lines.first?.id
@@ -87,7 +83,7 @@ struct SubtitleStage: View {
 
     private func barColor(_ pack: String) -> Color {
         switch pack {
-        case "police": return sirenRed ? Color(red: 1.0, green: 0.27, blue: 0.23) : Color(red: 0.04, green: 0.52, blue: 1.0)
+        case "police": return clock.policeColor
         case "npc": return Color(red: 0.75, green: 0.85, blue: 0.55)
         case "radio": return Color(red: 0.96, green: 0.55, blue: 0.85)
         case "music": return Color(red: 0.71, green: 0.61, blue: 1.0)

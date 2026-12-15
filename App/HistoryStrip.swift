@@ -5,6 +5,7 @@ struct HistoryStrip: View {
     let lines: [SubtitleLine]
     @Binding var expanded: Bool
     @State private var showAll = false
+    @ObservedObject private var clock = SirenClock.shared
 
     private var ordered: [SubtitleLine] { Array(lines.reversed()) }
 
@@ -62,7 +63,7 @@ struct HistoryStrip: View {
 
     private func color(_ pack: String) -> Color {
         switch pack {
-        case "police": return Color(red: 0.42, green: 0.68, blue: 1.0)
+        case "police": return clock.policeColor
         case "npc": return Color(red: 0.75, green: 0.85, blue: 0.55)
         case "radio": return Color(red: 0.96, green: 0.55, blue: 0.85)
         case "music": return Color(red: 0.71, green: 0.61, blue: 1.0)
