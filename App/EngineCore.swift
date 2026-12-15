@@ -180,6 +180,49 @@ final class EngineCore: ObservableObject {
         if lines.count > 200 { lines.removeFirst(lines.count - 200) }
     }
 
+    // MARK: - 引擎日志落盘
+
+    private var engineLogTimer: Timer?
+
+    private var logFileURL: URL {
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        return docs.appendingPathComponent("engine-\(f.string(from: Date())).log")
+    }
+
+    private func startEngineLog() {
+        engineLogTimer?.invalidate()
+        engineLogTimer = Timer.scheduledTimer(withTimeInterval: 3.0, repeats: true) { [weak self] _ in
+            self?.flushEngineLog()
+        }
+        flushEngineLog()
+    }
+
+    /// 把 C++ 内部状态机与日志行写到 Documents，方便外部排查
+    private func flushEngineLog() {
+        guard let sess = session else { return }
+        var buf = [CChar](repeating: 0, count: 32768)
+        let n = gs_session_debug_report(sess, &buf, Int32(buf.count))
+        guard n > 0 else { return }
+        let text = buf.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
+        guard !text.isEmpty else { return }
+
+        let url = logFileURL
+        if let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
+           let size = attrs[.size] as? NSNumber, size.intValue > 800_000 {
+            try? FileManager.default.removeItem(at: url)
+        }
+        if !FileManager.default.fileExists(atPath: url.path) {
+            FileManager.default.createFile(atPath: url.path, contents: nil)
+        }
+        if let h = try? FileHandle(forWritingTo: url) {
+            try? h.seekToEnd()
+            try? h.write(contentsOf: Data(text.utf8))
+            try? h.close()
+        }
+    }
+
     // MARK: - 演示模式
 
     private var demoTimer: Timer?
@@ -432,6 +475,7 @@ final class EngineCore: ObservableObject {
             }
         }
 
+        startEngineLog()
         let summary = "\(packs.count) 个库 / \(totalTracks) 条音轨 · \(policeNote)"
         DispatchQueue.main.async {
             self.view.statusText = "引擎已启动 · " + summary
@@ -442,6 +486,8 @@ final class EngineCore: ObservableObject {
     func stop() {
         timer?.invalidate()
         timer = nil
+        engineLogTimer?.invalidate()
+        engineLogTimer = nil
         capture.stop()
         if let s = session {
             gs_session_destroy(s)
