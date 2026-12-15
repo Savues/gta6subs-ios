@@ -353,7 +353,9 @@ final class EngineCore: ObservableObject {
             if pack.id == "police" {
                 policePack = pack
                 policeDurations = durs
-                policeIndex = Int32(i)
+                // 用“已打开的索引数量”决定 lib_index，而不是 packs 里的序号：
+                // police 不在索引数组里，序号会和别的库撞车
+                policeIndex = Int32(handles.count)
                 continue
             }
             var err = [CChar](repeating: 0, count: 256)

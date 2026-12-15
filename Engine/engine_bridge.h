@@ -30,6 +30,7 @@ int32_t gs_session_attach_npc(GSSession session, const char* conversations_path,
                               char* err, int32_t errlen);
 
 void gs_session_set_police_enabled(GSSession session, int32_t enabled);
+void gs_session_set_police_min_votes(GSSession session, int32_t votes);
 void gs_session_reset(GSSession session);
 
 void gs_session_push_interleaved_float(GSSession session, const float* samples, int32_t frames);

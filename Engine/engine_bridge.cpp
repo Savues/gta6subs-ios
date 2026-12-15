@@ -134,6 +134,11 @@ int32_t gs_session_attach_npc(GSSession session, const char* conversations_path,
     }
 }
 
+void gs_session_set_police_min_votes(GSSession session, int32_t votes) {
+    if (!session) return;
+    static_cast<gamesub::RecognitionSession*>(session)->set_police_min_votes(static_cast<int>(votes));
+}
+
 void gs_session_set_police_enabled(GSSession session, int32_t enabled) {
     if (!session) return;
     static_cast<gamesub::RecognitionSession*>(session)->set_police_enabled(enabled != 0);

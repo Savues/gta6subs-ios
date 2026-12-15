@@ -106,6 +106,8 @@ public:
         uint32_t police_lib_index,
         std::string& out_error);
     void set_police_enabled(bool enabled) noexcept;
+    /// 警频判定所需最少票数（默认 5，越高越不容易误报）
+    void set_police_min_votes(int v) noexcept { police_min_votes_ = v; }
 
     bool attach_npc_conversations(const std::string& conv_bin_path, std::string& out_error);
 

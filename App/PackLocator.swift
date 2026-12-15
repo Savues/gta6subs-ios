@@ -69,6 +69,13 @@ enum PackLocator {
                 out.append(LocatedPack(id: id, dir: dir, source: root.source))
             }
         }
+        // police 必须排最后：它不进入索引数组，lib_index 由“前面几个库”决定
+        out.sort { a, b in
+            let pa = a.id == "police" ? 1 : 0
+            let pb = b.id == "police" ? 1 : 0
+            if pa != pb { return pa < pb }
+            return a.id < b.id
+        }
         return out
     }
 
