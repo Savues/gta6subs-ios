@@ -17,12 +17,17 @@ struct EngineViewState {
     var packId: String = ""
     var trackName: String = ""
     var subtitle: String = ""
+    var prevSubtitle: String = ""
+    var nextSubtitle: String = ""
     var sourceText: String = ""
+    /// 当前这句累计出现过几次（>=2 时界面提示「重播」）
+    var repeatCount: Int = 0
     // 后台域（电台/音乐），用于与警频/NPC 同屏双行显示
     var secondaryPackId: String = ""
     var secondaryTrackName: String = ""
     var secondarySubtitle: String = ""
     var secondarySourceText: String = ""
+    var secondaryRepeat: Int = 0
     var levelDb: Double = -100
     var confidence: Double = 0
     var position: Double = 0
@@ -41,6 +46,10 @@ final class EngineCore: ObservableObject {
     private var channels: Int32 = 1
     private let capture = AudioCapture()
     private let subtitles = SubtitleStore()
+    private var lastPrimaryKey = ""
+    private var lastSecondaryKey = ""
+    private var lastPrimaryRepeat = 0
+    private var lastSecondaryRepeat = 0
     private var timer: Timer?
     private let stepQueue = DispatchQueue(label: "gs.step", qos: .userInitiated)
     private var stepInFlight = false
@@ -53,23 +62,12 @@ final class EngineCore: ObservableObject {
     // MARK: - discovery
 
     func discoverPacks() -> [EnginePack] {
-        let fm = FileManager.default
-        let root = Bundle.main.bundleURL.appendingPathComponent("packs", isDirectory: true)
-        var out: [EnginePack] = []
-        guard let list = try? fm.contentsOfDirectory(at: root,
-                                                     includingPropertiesForKeys: nil,
-                                                     options: [.skipsHiddenFiles]) else {
-            return out
+        PackLocator.packs().map { located in
+            EnginePack(id: located.id,
+                       dir: located.dir,
+                       fpIndex: located.dir.appendingPathComponent("fp_index.bin"),
+                       subtitles: located.dir.appendingPathComponent("subtitles.sqlite"))
         }
-        for dir in list.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
-            var isDir: ObjCBool = false
-            guard fm.fileExists(atPath: dir.path, isDirectory: &isDir), isDir.boolValue else { continue }
-            let fp = dir.appendingPathComponent("fp_index.bin")
-            let db = dir.appendingPathComponent("subtitles.sqlite")
-            guard fm.fileExists(atPath: fp.path), fm.fileExists(atPath: db.path) else { continue }
-            out.append(EnginePack(id: dir.lastPathComponent, dir: dir, fpIndex: fp, subtitles: db))
-        }
-        return out
     }
 
     // MARK: - sqlite durations
@@ -318,14 +316,28 @@ final class EngineCore: ObservableObject {
             var title = ""
             var zh = ""
             var src = ""
+            var prevZh = ""
+            var nextZh = ""
+            var primaryRepeat = 0
             var activePackId = ""
             if track > 0 && libIndex >= 0 && libIndex < self.packs.count {
                 let packId = self.packs[libIndex].id
                 activePackId = packId
                 title = self.subtitles.title(packId: packId, track: track)
-                if let cue = self.subtitles.cue(packId: packId, track: track, position: pos) {
+                let win = self.subtitles.window(packId: packId, track: track, position: pos)
+                if let cue = win.current {
                     zh = cue.zh
                     src = cue.src
+                    prevZh = win.prev?.zh ?? ""
+                    nextZh = win.next?.zh ?? ""
+                    let key = "\(packId)|\(track)|\(Int((cue.start * 10).rounded()))"
+                    if key != self.lastPrimaryKey {
+                        self.lastPrimaryKey = key
+                        primaryRepeat = HistoryLog.shared.record(pack: packId, track: track, cue: cue)
+                        self.lastPrimaryRepeat = primaryRepeat
+                    } else {
+                        primaryRepeat = self.lastPrimaryRepeat
+                    }
                 }
             }
 
@@ -337,6 +349,7 @@ final class EngineCore: ObservableObject {
             var bgTitle = ""
             var bgZh = ""
             var bgSrc = ""
+            var bgRepeat = 0
             if bgTrack > 0 && bgLibIndex >= 0 && bgLibIndex < self.packs.count {
                 let pid = self.packs[bgLibIndex].id
                 if !(bgTrack == track && pid == activePackId) {
@@ -345,6 +358,14 @@ final class EngineCore: ObservableObject {
                     if let cue = self.subtitles.cue(packId: pid, track: bgTrack, position: bgPos) {
                         bgZh = cue.zh
                         bgSrc = cue.src
+                        let key = "\(pid)|\(bgTrack)|\(Int((cue.start * 10).rounded()))"
+                        if key != self.lastSecondaryKey {
+                            self.lastSecondaryKey = key
+                            bgRepeat = HistoryLog.shared.record(pack: pid, track: bgTrack, cue: cue)
+                            self.lastSecondaryRepeat = bgRepeat
+                        } else {
+                            bgRepeat = self.lastSecondaryRepeat
+                        }
                     }
                 }
             }
@@ -354,11 +375,15 @@ final class EngineCore: ObservableObject {
                 self.view.packId = activePackId
                 self.view.trackName = title
                 self.view.subtitle = zh
+                self.view.prevSubtitle = prevZh
+                self.view.nextSubtitle = nextZh
                 self.view.sourceText = src
+                self.view.repeatCount = primaryRepeat
                 self.view.secondaryPackId = bgPackId
                 self.view.secondaryTrackName = bgTitle
                 self.view.secondarySubtitle = bgZh
                 self.view.secondarySourceText = bgSrc
+                self.view.secondaryRepeat = bgRepeat
                 self.view.position = pos
                 self.view.confidence = conf
                 self.view.levelDb = level

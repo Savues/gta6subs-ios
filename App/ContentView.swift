@@ -84,6 +84,14 @@ struct ContentView: View {
                         .background(accentColor.opacity(0.22), in: Capsule())
                         .foregroundColor(accentColor)
                 }
+                if engine.view.repeatCount >= 2 {
+                    Text("重播 ×\(engine.view.repeatCount)")
+                        .font(.system(size: 10, weight: .bold))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color.orange.opacity(0.22), in: Capsule())
+                        .foregroundColor(.orange)
+                }
                 Spacer()
                 Text(String(format: "%.0f dB", engine.view.levelDb))
                     .font(.system(size: 11, design: .monospaced))
@@ -95,12 +103,28 @@ struct ContentView: View {
                 .foregroundColor(.white.opacity(0.5))
                 .lineLimit(1)
 
-            Text(engine.view.subtitle.isEmpty ? "（等待识别…）" : engine.view.subtitle)
-                .font(.system(size: previewFontSize, weight: .bold))
-                .foregroundColor(.white)
-                .lineLimit(4)
-                .minimumScaleFactor(0.5)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 7) {
+                if !engine.view.prevSubtitle.isEmpty {
+                    Text(engine.view.prevSubtitle)
+                        .font(.system(size: previewFontSize * 0.52, weight: .regular))
+                        .foregroundColor(.white.opacity(0.32))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                }
+                Text(engine.view.subtitle.isEmpty ? "（等待识别…）" : engine.view.subtitle)
+                    .font(.system(size: previewFontSize, weight: .bold))
+                    .foregroundColor(.white)
+                    .lineLimit(3)
+                    .minimumScaleFactor(0.5)
+                if !engine.view.nextSubtitle.isEmpty {
+                    Text(engine.view.nextSubtitle)
+                        .font(.system(size: previewFontSize * 0.52, weight: .regular))
+                        .foregroundColor(.white.opacity(0.32))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             if !engine.view.sourceText.isEmpty {
                 Text(engine.view.sourceText)
@@ -277,17 +301,27 @@ struct ContentView: View {
 
     private var packCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            sectionTitle("内置资源")
+            sectionTitle("资源库")
+            Text(store.summary)
+                .font(.system(size: 11))
+                .foregroundColor(.white.opacity(0.35))
+                .lineLimit(2)
             if store.packs.isEmpty {
                 Text(store.lastError.isEmpty ? "没有找到资源库" : store.lastError)
                     .font(.system(size: 12))
                     .foregroundColor(.white.opacity(0.4))
             } else {
                 ForEach(store.packs) { pack in
-                    HStack {
+                    HStack(spacing: 6) {
                         Text(pack.id)
                             .font(.system(size: 14, weight: .medium))
                             .foregroundColor(.white.opacity(0.85))
+                        Text(pack.source == "Documents" ? "容器内" : "包内")
+                            .font(.system(size: 9, weight: .bold))
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(Color.white.opacity(0.12), in: Capsule())
+                            .foregroundColor(.white.opacity(0.5))
                         Spacer()
                         Text("\(pack.files.count) 文件 · \(pack.sizeText)")
                             .font(.system(size: 11))

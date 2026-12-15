@@ -51,6 +51,14 @@ struct FullScreenSubtitles: View {
                 .padding(.vertical, 3)
                 .background(accent.opacity(0.22), in: Capsule())
                 .foregroundColor(accent)
+            if state.repeatCount >= 2 {
+                Text("重播 ×\(state.repeatCount)")
+                    .font(.system(size: 12, weight: .bold))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Color.orange.opacity(0.22), in: Capsule())
+                    .foregroundColor(.orange)
+            }
             Spacer()
             Text(String(format: "%.0f dB · 置信 %.0f%%", state.levelDb, state.confidence * 100))
                 .font(.system(size: 12))
@@ -67,6 +75,16 @@ struct FullScreenSubtitles: View {
                     .lineLimit(1)
             }
 
+            if !state.prevSubtitle.isEmpty {
+                Text(state.prevSubtitle)
+                    .font(.system(size: baseSize * scale * 0.46, weight: .regular))
+                    .foregroundColor(.white.opacity(0.28))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.5)
+                    .frame(maxWidth: .infinity)
+            }
+
             Text(state.subtitle.isEmpty ? "（等待识别…）" : state.subtitle)
                 .font(.system(size: baseSize * scale, weight: .heavy))
                 .foregroundColor(.white)
@@ -74,6 +92,16 @@ struct FullScreenSubtitles: View {
                 .lineSpacing(6)
                 .minimumScaleFactor(0.35)
                 .frame(maxWidth: .infinity)
+
+            if !state.nextSubtitle.isEmpty {
+                Text(state.nextSubtitle)
+                    .font(.system(size: baseSize * scale * 0.46, weight: .regular))
+                    .foregroundColor(.white.opacity(0.28))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.5)
+                    .frame(maxWidth: .infinity)
+            }
 
             if !state.sourceText.isEmpty {
                 Text(state.sourceText)

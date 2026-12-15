@@ -25,7 +25,12 @@ jobs:
           URL=$(gh api "/repos/${{ github.repository }}/actions/artifacts?name=chiaki-ios-lib&per_page=1" \
                 --jq '.artifacts[0].archive_download_url // empty')
           if [ -z "$URL" ]; then
-            echo "no chiaki-ios-lib artifact found"
+            echo "fork 内没有 chiaki-ios-lib，回退到上游 lgu7/gta6subs-ios"
+            URL=$(gh api "/repos/lgu7/gta6subs-ios/actions/artifacts?name=chiaki-ios-lib&per_page=1" \
+                  --jq '.artifacts[0].archive_download_url // empty')
+          fi
+          if [ -z "$URL" ]; then
+            echo "上游也没有可用工件"
             exit 1
           fi
           curl -sSL -H "Authorization: token $GH_TOKEN" "$URL" -o chiaki-lib.zip

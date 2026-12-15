@@ -89,11 +89,19 @@ final class PackDatabase {
     }
 }
 
+/// 一句话在时间轴上的邻域：上一句 / 当前 / 下一句
+struct CueWindow {
+    var prev: SubtitleCue?
+    var current: SubtitleCue?
+    var next: SubtitleCue?
+    var index: Int = -1
+}
+
 final class SubtitleStore {
     private var databases: [String: PackDatabase] = [:]
-    private var loadedPackId: String = ""
-    private var loadedTrack: Int = -1
-    private var loadedCues: [SubtitleCue] = []
+    /// (packId#track) -> 全句表，LRU 12
+    private var cueCache: [String: [SubtitleCue]] = [:]
+    private var cacheOrder: [String] = []
 
     func configure(packs: [EnginePack]) {
         databases.removeAll()
@@ -102,9 +110,28 @@ final class SubtitleStore {
                 databases[pack.id] = db
             }
         }
-        loadedPackId = ""
-        loadedTrack = -1
-        loadedCues = []
+        cueCache.removeAll()
+        cacheOrder.removeAll()
+    }
+
+    private func cues(packId: String, track: Int) -> [SubtitleCue] {
+        let k = "\(packId)#\(track)"
+        if let hit = cueCache[k] {
+            if let i = cacheOrder.firstIndex(of: k) {
+                cacheOrder.remove(at: i)
+                cacheOrder.append(k)
+            }
+            return hit
+        }
+        guard let db = databases[packId] else { return [] }
+        let list = db.cues(forTrack: track)
+        cueCache[k] = list
+        cacheOrder.append(k)
+        if cacheOrder.count > 12 {
+            let old = cacheOrder.removeFirst()
+            cueCache.removeValue(forKey: old)
+        }
+        return list
     }
 
     func title(packId: String, track: Int) -> String {
@@ -114,17 +141,21 @@ final class SubtitleStore {
     }
 
     func cue(packId: String, track: Int, position: Double) -> SubtitleCue? {
-        guard let db = databases[packId] else { return nil }
-        if packId != loadedPackId || track != loadedTrack {
-            loadedPackId = packId
-            loadedTrack = track
-            loadedCues = db.cues(forTrack: track)
+        window(packId: packId, track: track, position: position).current
+    }
+
+    /// 当前句 + 前后各一句，用于三行字幕
+    func window(packId: String, track: Int, position: Double) -> CueWindow {
+        let list = cues(packId: packId, track: track)
+        guard !list.isEmpty else { return CueWindow() }
+        var idx = -1
+        for (i, cue) in list.enumerated() {
+            if position >= cue.start - 0.35 && position <= cue.end + 0.60 { idx = i; break }
         }
-        for cue in loadedCues {
-            if position >= cue.start - 0.35 && position <= cue.end + 0.60 {
-                return cue
-            }
-        }
-        return nil
+        guard idx >= 0 else { return CueWindow() }
+        return CueWindow(prev: idx > 0 ? list[idx - 1] : nil,
+                         current: list[idx],
+                         next: idx + 1 < list.count ? list[idx + 1] : nil,
+                         index: idx)
     }
 }
