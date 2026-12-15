@@ -107,7 +107,7 @@ public:
         std::string& out_error);
     void set_police_enabled(bool enabled) noexcept;
     /// 警频判定所需最少票数（默认 5，越高越不容易误报）
-    void set_police_min_votes(int v) noexcept { police_min_votes_ = v; }
+    void set_police_min_votes(int v) noexcept { police_min_votes_.store(v); }
 
     bool attach_npc_conversations(const std::string& conv_bin_path, std::string& out_error);
 
@@ -171,6 +171,7 @@ private:
     PoliceMatcher police_matcher_;
     uint32_t police_lib_index_ = 0;
     std::atomic<bool> police_enabled_{false};
+    std::atomic<int> police_min_votes_{5};
     ConversationEngine conversation_;
 
     WorkerPool pool_;

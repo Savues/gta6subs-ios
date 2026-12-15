@@ -489,7 +489,7 @@ StepSnapshot RecognitionSession::step(double now_sec) {
 
         PoliceConfig pol_cfg;
         pol_cfg.extreme_mode = extreme || balanced;
-        pol_cfg.nomin_min_votes = static_cast<uint32_t>(std::max(3, police_min_votes_));
+        pol_cfg.nomin_min_votes = static_cast<uint32_t>(std::max(3, police_min_votes_.load()));
         pol_cfg.nomin_fresh_sec = extreme ? 0.90 : 0.75;
         pol_cfg.nomin_max_candidates = extreme ? 8u : 6u;
         pol_cfg.num_phases = (throttle_level_ >= 1) ? 2 : eff_cfg.num_phases;
