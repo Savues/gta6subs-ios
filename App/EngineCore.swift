@@ -132,8 +132,28 @@ final class EngineCore: ObservableObject {
         }
         capture.start()
 
+        restartTimer()
+    }
+
+    // MARK: - 识别参数
+
+    private func applyTuning(to sess: UnsafeMutableRawPointer) {
+        let p = RecognitionSettings.profile
+        gs_session_configure(sess, RecognitionSettings.silenceDb, p.votes, p.margin, RecognitionSettings.micGain)
+        gs_session_configure_advanced(sess, p.tier, 0)
+    }
+
+    /// 设置页改动后立即生效（不重启采集）
+    func applyTuningNow() {
+        guard let sess = session else { return }
+        applyTuning(to: sess)
+        restartTimer()
+        view.statusText = "参数已更新：" + RecognitionSettings.summary
+    }
+
+    private func restartTimer() {
         timer?.invalidate()
-        timer = Timer.scheduledTimer(withTimeInterval: 0.45, repeats: true) { [weak self] _ in
+        timer = Timer.scheduledTimer(withTimeInterval: RecognitionSettings.profile.interval, repeats: true) { [weak self] _ in
             self?.tick()
         }
     }
@@ -198,8 +218,7 @@ final class EngineCore: ObservableObject {
 
         indexHandles = handles
         session = sess
-        gs_session_configure(sess, -55.0, 9, 1.55, 1.0)
-        gs_session_configure_advanced(sess, 2, 0)
+        applyTuning(to: sess)
 
         var policeNote = "未挂载警频"
         if let pp = policePack {
@@ -261,10 +280,7 @@ final class EngineCore: ObservableObject {
         subtitles.configure(packs: packs)
         buildSession(sampleRate: 48000, channels: 2)
 
-        timer?.invalidate()
-        timer = Timer.scheduledTimer(withTimeInterval: 0.45, repeats: true) { [weak self] _ in
-            self?.tick()
-        }
+        restartTimer()
     }
 
     func pushStreamPCM(_ samples: [Float], frames: Int, channels: Int) {

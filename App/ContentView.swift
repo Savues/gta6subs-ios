@@ -11,12 +11,16 @@ struct ContentView: View {
     @State private var psnId: String = ""
     @State private var pin: String = ""
     @State private var showFullScreen = false
+    @State private var presetIndex: Int = RecognitionSettings.presetIndex
+    @State private var micGain: Double = RecognitionSettings.micGain
+    @State private var silenceDb: Double = RecognitionSettings.silenceDb
 
     var body: some View {
         NavigationView {
             ScrollView {
                 VStack(spacing: 18) {
                     subtitleCard
+                    tuningCard
                     displaySettingsCard
                     streamCard
                     packCard
@@ -63,6 +67,65 @@ struct ContentView: View {
             endPoint: .bottomTrailing
         )
         .ignoresSafeArea()
+    }
+
+    // MARK: - 识别参数
+
+    private var tuningCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionTitle("识别参数")
+            Text(RecognitionSettings.summary)
+                .font(.system(size: 11, design: .monospaced))
+                .foregroundColor(.white.opacity(0.38))
+
+            Picker("", selection: $presetIndex) {
+                ForEach(RecognitionSettings.presets) { p in
+                    Text(p.name).tag(p.id)
+                }
+            }
+            .pickerStyle(.segmented)
+            .onChange(of: presetIndex) { value in
+                RecognitionSettings.presetIndex = value
+                engine.applyTuningNow()
+            }
+
+            HStack(spacing: 10) {
+                Text("麦克风增益")
+                    .font(.system(size: 12))
+                    .foregroundColor(.white.opacity(0.6))
+                Slider(value: $micGain, in: 0.5...6.0, step: 0.1)
+                    .onChange(of: micGain) { value in
+                        RecognitionSettings.micGain = value
+                        engine.applyTuningNow()
+                    }
+                Text(String(format: "%.1f", micGain))
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundColor(.white.opacity(0.5))
+                    .frame(width: 34, alignment: .trailing)
+            }
+
+            HStack(spacing: 10) {
+                Text("静音阈值")
+                    .font(.system(size: 12))
+                    .foregroundColor(.white.opacity(0.6))
+                Slider(value: $silenceDb, in: -90 ... -40, step: 1)
+                    .onChange(of: silenceDb) { value in
+                        RecognitionSettings.silenceDb = value
+                        engine.applyTuningNow()
+                    }
+                Text("\(Int(silenceDb))dB")
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundColor(.white.opacity(0.5))
+                    .frame(width: 34, alignment: .trailing)
+            }
+
+            Text("增益对麦克风和串流都生效。电视音量小就往上加；串流有削波（置信度反而降）就降到 1.8 左右。静音阈值越接近 0 越容易丢音，-78 基本不设门槛。")
+                .font(.system(size: 10))
+                .foregroundColor(.white.opacity(0.3))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(18)
+        .glassCard()
     }
 
     // MARK: - 字幕预览
