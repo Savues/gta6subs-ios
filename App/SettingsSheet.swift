@@ -11,6 +11,7 @@ struct SettingsSheet: View {
     @AppStorage("font.cur.zh") private var curZh: Double = 1.0
     @AppStorage("font.cur.en") private var curEn: Double = 0.52
     @AppStorage("dimOpacity") private var dimOpacity: Double = 0.40
+    @AppStorage("police.minVotes") private var policeVotes: Int = 5
     @AppStorage("returnDelay") private var returnDelay: Double = 3.0
 
     @AppStorage("bg.mode") private var bgMode: Int = 2
@@ -153,6 +154,22 @@ struct SettingsSheet: View {
             slider("静音阈值", value: $silenceDb, range: -90 ... -40, step: 1, suffix: "dB") {
                 RecognitionSettings.silenceDb = silenceDb
                 engine.applyTuningNow()
+            }
+
+            VStack(spacing: 2) {
+                HStack {
+                    Text("警频最少票数").font(.system(size: 12)).foregroundColor(.white.opacity(0.6))
+                    Spacer()
+                    Text("\(policeVotes)").font(.system(size: 11, design: .monospaced))
+                        .foregroundColor(.white.opacity(0.5))
+                }
+                Slider(value: Binding(get: { Double(policeVotes) },
+                                      set: { policeVotes = Int($0) }), in: 3...14, step: 1)
+                    .tint(accent)
+                    .onChange(of: policeVotes) { _ in engine.applyPoliceVotesNow() }
+                Text("调高可减少警频误报（电台人声被认成调度），代价是真实警情也可能漏掉。")
+                    .font(.system(size: 10))
+                    .foregroundColor(.white.opacity(0.28))
             }
         }
     }

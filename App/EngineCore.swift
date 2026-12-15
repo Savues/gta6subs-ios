@@ -321,6 +321,18 @@ final class EngineCore: ObservableObject {
     }
 
     /// 设置页改动后立即生效（不重启采集）
+    /// 警频判定最少票数（设置项，默认 5）
+    static var policeMinVotes: Int {
+        let v = UserDefaults.standard.object(forKey: "police.minVotes") as? Int ?? 5
+        return min(max(v, 3), 14)
+    }
+
+    func applyPoliceVotesNow() {
+        guard let sess = session else { return }
+        gs_session_set_police_min_votes(sess, Int32(Self.policeMinVotes))
+        view.statusText = "警频最少票数已设为 \(Self.policeMinVotes)"
+    }
+
     func applyTuningNow() {
         guard let sess = session else { return }
         applyTuning(to: sess)
@@ -398,6 +410,7 @@ final class EngineCore: ObservableObject {
         indexHandles = handles
         session = sess
         applyTuning(to: sess)
+        gs_session_set_police_min_votes(sess, Int32(Self.policeMinVotes))
 
         var policeNote = "未挂载警频"
         if let pp = policePack {
