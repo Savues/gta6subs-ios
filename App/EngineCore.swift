@@ -17,8 +17,6 @@ struct EngineViewState {
     var packId: String = ""
     var trackName: String = ""
     var subtitle: String = ""
-    var prevSubtitle: String = ""
-    var nextSubtitle: String = ""
     var sourceText: String = ""
     /// 当前这句累计出现过几次（>=2 时界面提示「重播」）
     var repeatCount: Int = 0
@@ -420,8 +418,6 @@ final class EngineCore: ObservableObject {
             var title = ""
             var zh = ""
             var src = ""
-            var prevZh = ""
-            var nextZh = ""
             var primaryRepeat = 0
             var primaryKey: String?
             var activePackId = ""
@@ -433,8 +429,6 @@ final class EngineCore: ObservableObject {
                 if let cue = win.current {
                     zh = cue.zh
                     src = cue.src
-                    prevZh = win.prev?.zh ?? ""
-                    nextZh = win.next?.zh ?? ""
                     let key = "\(packId)|\(track)|\(Int((cue.start * 10).rounded()))"
                     primaryKey = key
                     if key != self.lastPrimaryKey {
@@ -481,8 +475,6 @@ final class EngineCore: ObservableObject {
                 self.view.packId = activePackId
                 self.view.trackName = title
                 self.view.subtitle = zh
-                self.view.prevSubtitle = prevZh
-                self.view.nextSubtitle = nextZh
                 self.view.sourceText = src
                 self.view.repeatCount = primaryRepeat
                 if let key = primaryKey, key != self.lastLineKey, !zh.isEmpty {

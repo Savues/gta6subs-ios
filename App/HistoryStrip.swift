@@ -4,6 +4,7 @@ import SwiftUI
 struct HistoryStrip: View {
     let lines: [SubtitleLine]
     @Binding var expanded: Bool
+    @State private var showAll = false
 
     private var ordered: [SubtitleLine] { Array(lines.reversed()) }
 
@@ -20,6 +21,14 @@ struct HistoryStrip: View {
                     Text("历史 \(lines.count)")
                         .font(.system(size: 10, weight: .medium))
                         .foregroundColor(.white.opacity(0.32))
+                    Button {
+                        showAll = true
+                    } label: {
+                        Text("全部")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundColor(Color(red: 0.6, green: 0.78, blue: 1.0).opacity(0.85))
+                    }
+                    .buttonStyle(.plain)
                     Image(systemName: expanded ? "chevron.down" : "chevron.up")
                         .font(.system(size: 9, weight: .bold))
                         .foregroundColor(.white.opacity(0.3))
@@ -46,6 +55,7 @@ struct HistoryStrip: View {
                 .transition(.opacity)
             }
         }
+        .sheet(isPresented: $showAll) { HistoryBrowserView() }
         .background(Color(red: 0.05, green: 0.055, blue: 0.08))
         .overlay(alignment: .top) { Divider().overlay(Color.white.opacity(0.08)) }
     }

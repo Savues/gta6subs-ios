@@ -6,7 +6,6 @@ struct ContentView: View {
     @StateObject private var stream = StreamController()
 
     @State private var showSettings = false
-    @State private var showFullScreen = false
     @State private var historyExpanded = true
 
     var body: some View {
@@ -56,7 +55,6 @@ struct ContentView: View {
             }
             .overlay(alignment: .topTrailing) {
                 HStack(spacing: 8) {
-                    CircleIconButton(systemName: "rectangle.expand.vertical") { showFullScreen = true }
                     CircleIconButton(systemName: "clock.arrow.circlepath", active: historyExpanded) {
                         withAnimation(.easeInOut(duration: 0.22)) { historyExpanded.toggle() }
                     }
@@ -81,9 +79,6 @@ struct ContentView: View {
         .sheet(isPresented: $showSettings) {
             SettingsSheet(engine: engine, stream: stream)
                 .environmentObject(store)
-        }
-        .fullScreenCover(isPresented: $showFullScreen) {
-            FullScreenSubtitles(state: engine.view, lines: engine.lines)
         }
     }
 
