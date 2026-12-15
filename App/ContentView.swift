@@ -38,14 +38,17 @@ struct ContentView: View {
                     }
                 }
                 // 内容避让 = 安全区 + 胶囊高度；chrome 淡出后只留安全区
-                .padding(.top, geo.safeAreaInsets.top + (chromeVisible ? 46 : 6))
+                // 状态栏 → 电平线 → 第一条字幕，留出 18pt 的缝
+                .padding(.top, geo.safeAreaInsets.top + (chromeVisible ? 64 : 26))
                 .padding(.bottom, stripHeight)
                 .animation(.easeInOut(duration: 0.34), value: chromeVisible)
 
                 HistoryStrip(lines: engine.lines, expanded: $historyExpanded)
                     .frame(height: stripHeight)
 
-                AudioMeter(engine: engine, safeTop: geo.safeAreaInsets.top, visible: !chromeVisible)
+                LevelLine(engine: engine, visible: true)
+                    .padding(.top, geo.safeAreaInsets.top + (chromeVisible ? 46 : 8))
+                    .frame(maxHeight: .infinity, alignment: .top)
                 chromeBar(safeTop: geo.safeAreaInsets.top)
             }
             .contentShape(Rectangle())
