@@ -32,10 +32,15 @@ struct ContentView: View {
                                 .kerning(0.9)
                                 .foregroundColor(.white.opacity(0.30))
                         }
-                        Spacer()
+                        Spacer(minLength: 8)
+                        CircleIconButton(systemName: "clock.arrow.circlepath", active: historyExpanded) {
+                            withAnimation(.easeInOut(duration: 0.22)) { historyExpanded.toggle() }
+                        }
+                        CircleIconButton(systemName: "gearshape") { showSettings = true }
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.top, geo.safeAreaInsets.top + 6)
+                    .padding(.horizontal, 14)
+                    .padding(.top, geo.safeAreaInsets.top + 4)
+                    .padding(.bottom, 4)
 
                     if engine.lines.isEmpty {
                         Spacer()
@@ -52,16 +57,6 @@ struct ContentView: View {
 
                 HistoryStrip(lines: engine.lines, expanded: $historyExpanded)
                     .frame(height: stripHeight)
-            }
-            .overlay(alignment: .topTrailing) {
-                HStack(spacing: 8) {
-                    CircleIconButton(systemName: "clock.arrow.circlepath", active: historyExpanded) {
-                        withAnimation(.easeInOut(duration: 0.22)) { historyExpanded.toggle() }
-                    }
-                    CircleIconButton(systemName: "gearshape") { showSettings = true }
-                }
-                .padding(.trailing, 14)
-                .padding(.top, geo.safeAreaInsets.top + 2)
             }
             .onAppear {
                 if geo.size.height < 500 { historyExpanded = false }
