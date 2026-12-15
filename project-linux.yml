@@ -1,0 +1,43 @@
+name: GTA6Subs
+options:
+  bundleIdPrefix: com.gtaviradio
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+
+# Linux/WSL 专用：没有 actool，摘掉 Assets.xcassets，图标在构建后由脚本塞回 .app
+targets:
+  GTA6Subs:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes:
+          - "Info.plist"
+          - "Assets.xcassets"
+      - path: Engine
+      - path: Streaming
+    dependencies:
+      - sdk: libsqlite3.tbd
+      - sdk: libz.tbd
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gtaviradio.subtitles.ios.dev
+        PRODUCT_NAME: GTA6Subs
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        INFOPLIST_FILE: App/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        SWIFT_VERSION: "5.0"
+        SWIFT_OBJC_BRIDGING_HEADER: App/Bridging-Header.h
+        HEADER_SEARCH_PATHS: $(SRCROOT)/Engine $(SRCROOT)/Streaming $(SRCROOT)/third_party/chiaki/include
+        OTHER_LDFLAGS: "-L$(SRCROOT)/third_party/chiaki/lib -lchiaki -ljerasure -lgf_complete -lprotobuf-nanopb -lopus -lssl -lcrypto -lcurl -levent -ljson-c -lminiupnpc -lz"
+        CLANG_CXX_LANGUAGE_STANDARD: "c++20"
+        CLANG_CXX_LIBRARY: "libc++"
+        CLANG_ENABLE_OBJC_ARC: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_IDENTITY: ""
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGNING_ALLOWED: NO
+        ENABLE_BITCODE: NO
+        SWIFT_OPTIMIZATION_LEVEL: "-O"
