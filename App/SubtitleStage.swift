@@ -36,7 +36,6 @@ struct SubtitleStage: View {
                     }
                 }
                 .padding(.vertical, 4)
-                .animation(.linear(duration: 0.36), value: lines.first?.id)
             }
             .simultaneousGesture(
                 DragGesture(minimumDistance: 4)
@@ -117,9 +116,8 @@ struct SubtitleStage: View {
     @ViewBuilder
     private func row(_ line: SubtitleLine, isCurrent: Bool) -> some View {
         let color = barColor(line.pack, restored: line.restored)
-        // 字号统一：避免旧行缩小导致的重排动画（iMessage 式）
-        let zhSize = baseSize * curZh
-        let enSize = baseSize * curEn
+        let zhSize = baseSize * (isCurrent ? curZh : oldZh)
+        let enSize = baseSize * (isCurrent ? curEn : oldEn)
         let dim: Double = isCurrent ? 1.0 : max(0.18, min(0.8, dimOpacity))
 
         HStack(alignment: .top, spacing: 10) {
