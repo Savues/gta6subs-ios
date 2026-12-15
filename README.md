@@ -83,6 +83,12 @@ Documents/Packs/
 
 第一次开始识别时点允许。
 
+### 用 LiveContainer 安装
+
+也可以在 **LiveContainer** 里运行，但必须先关掉 LC 的**多任务模式**——开着的话麦克风拿不到音频，表现为「没有声音、识别不出来」。
+
+> LC 内的数据在覆盖安装同一 bundle id 时会保留，`Documents/Packs/` 不用重放。
+
 ---
 
 ## 怎么用
