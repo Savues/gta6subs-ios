@@ -14,6 +14,7 @@ struct SettingsSheet: View {
     @AppStorage("font.old.en") private var oldEn: Double = 0.40
     @AppStorage("returnDelay") private var returnDelay: Double = 3.0
 
+    @AppStorage("bg.mode") private var bgMode: Int = 2
     @State private var host = ""
     @State private var psnId = ""
     @State private var pin = ""
@@ -28,6 +29,7 @@ struct SettingsSheet: View {
             ScrollView {
                 VStack(spacing: 16) {
                     controlCard
+                    appearanceCard
                     fontCard
                     tuningCard
                     streamCard
@@ -35,12 +37,7 @@ struct SettingsSheet: View {
                 }
                 .padding(16)
             }
-            .background(
-                LinearGradient(colors: [Color(red: 0.06, green: 0.07, blue: 0.12),
-                                        Color(red: 0.05, green: 0.05, blue: 0.09)],
-                               startPoint: .top, endPoint: .bottom)
-                    .ignoresSafeArea()
-            )
+            .background(AppBackground())
             .navigationTitle("设置")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -79,6 +76,22 @@ struct SettingsSheet: View {
                     .foregroundColor(.white.opacity(0.8))
             }
             .tint(accent)
+        }
+    }
+
+    // MARK: - 外观
+
+    private var appearanceCard: some View {
+        card("外观") {
+            Picker("", selection: $bgMode) {
+                Text("纯黑").tag(0)
+                Text("暗灰").tag(1)
+                Text("渐变").tag(2)
+            }
+            .pickerStyle(.segmented)
+            Text("纯黑在 OLED 屏幕上像素完全熄灭，最省电；LCD 上看不出差别但也不刺眼。")
+                .font(.system(size: 11))
+                .foregroundColor(.white.opacity(0.3))
         }
     }
 

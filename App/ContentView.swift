@@ -14,7 +14,7 @@ struct ContentView: View {
             let stripHeight = historyExpanded ? min(geo.size.height * 0.26, 240) : 38
 
             ZStack(alignment: .bottom) {
-                background
+                AppBackground()
 
                 VStack(spacing: 0) {
                     // 状态只占一行极小空间
@@ -82,14 +82,4 @@ struct ContentView: View {
         }
     }
 
-    private var background: some View {
-        ZStack {
-            Color(red: 0.03, green: 0.03, blue: 0.05)
-            RadialGradient(colors: [Color(red: 0.42, green: 0.68, blue: 1.0).opacity(0.10), .clear],
-                           center: .init(x: 0.25, y: -0.1), startRadius: 0, endRadius: 700)
-            RadialGradient(colors: [Color(red: 0.96, green: 0.55, blue: 0.85).opacity(0.07), .clear],
-                           center: .init(x: 1.1, y: 1.3), startRadius: 0, endRadius: 620)
-        }
-        .ignoresSafeArea()
-    }
 }

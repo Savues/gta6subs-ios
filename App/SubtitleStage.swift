@@ -15,7 +15,7 @@ struct SubtitleStage: View {
 
     @State private var browsingUntil: Date = .distantPast
     @State private var sirenRed = true
-    @State private var lastAutoCount = -1
+    @State private var lastAutoID: UUID?
 
     private let ticker = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
     private let siren = Timer.publish(every: 1.0, on: .main, in: .common).autoconnect()
@@ -38,22 +38,22 @@ struct SubtitleStage: View {
                 DragGesture(minimumDistance: 4)
                     .onChanged { _ in browsingUntil = Date().addingTimeInterval(returnDelay) }
             )
-            .onChange(of: lines.count) { count in
-                guard !isBrowsing, count != lastAutoCount, let top = ordered.first else { return }
-                lastAutoCount = count
-                withAnimation(.easeOut(duration: 0.18)) { proxy.scrollTo(top.id, anchor: .top) }
+            .onChange(of: lines.first?.id) { id in
+                guard !isBrowsing, id != lastAutoID else { return }
+                lastAutoID = id
+                snapToTop(proxy, animated: true)
             }
             .onReceive(ticker) { _ in
-                guard !isBrowsing, let top = ordered.first, lastAutoCount != lines.count else { return }
-                lastAutoCount = lines.count
-                withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(top.id, anchor: .top) }
+                guard !isBrowsing, lastAutoID != lines.first?.id else { return }
+                lastAutoID = lines.first?.id
+                snapToTop(proxy, animated: true)
             }
             .onReceive(siren) { _ in
                 if lines.contains(where: { $0.pack == "police" }) { sirenRed.toggle() }
             }
             .onAppear {
-                lastAutoCount = lines.count
-                if let top = ordered.first { proxy.scrollTo(top.id, anchor: .top) }
+                lastAutoID = lines.first?.id
+                snapToTop(proxy, animated: false)
             }
             .overlay(alignment: .top) {
                 if isBrowsing {
@@ -65,6 +65,22 @@ struct SubtitleStage: View {
                         .padding(.top, 2)
                         .allowsHitTesting(false)
                 }
+            }
+        }
+    }
+
+    /// 新元素插入头部后，SwiftUI 还没算完布局就 scrollTo 会滚到旧位置，
+    /// 导致最新一条反而跑到视口上方。这里延后一帧再滚。
+    private func snapToTop(_ proxy: ScrollViewProxy, animated: Bool) {
+        guard let top = ordered.first else { return }
+        let id = top.id
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) {
+            if animated {
+                withAnimation(.easeOut(duration: 0.18)) {
+                    proxy.scrollTo(id, anchor: .top)
+                }
+            } else {
+                proxy.scrollTo(id, anchor: .top)
             }
         }
     }

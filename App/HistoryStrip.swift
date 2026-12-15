@@ -56,7 +56,7 @@ struct HistoryStrip: View {
             }
         }
         .sheet(isPresented: $showAll) { HistoryBrowserView() }
-        .background(Color(red: 0.05, green: 0.055, blue: 0.08))
+        .background(StripBackground())
         .overlay(alignment: .top) { Divider().overlay(Color.white.opacity(0.08)) }
     }
 
