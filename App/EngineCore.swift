@@ -159,7 +159,10 @@ final class EngineCore: ObservableObject {
     /// 启动时把最近的历史记录铺进列表（标记 restored，不参与警灯/计数）
     func restoreRecent(limit: Int) {
         guard lines.isEmpty, limit > 0 else { return }
-        let old = HistoryLog.shared.recent(limit: limit)
+        preparePacks()
+        let alive = Set(packs.map(\.id))
+        // 丢弃已经不存在的资源库（例如删掉的 npc.bak），否则会把旧包名带回界面
+        let old = HistoryLog.shared.recent(limit: limit).filter { alive.contains($0.pack) }
         if !old.isEmpty { lines = old }
     }
 
