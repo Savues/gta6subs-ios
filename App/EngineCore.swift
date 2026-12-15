@@ -138,6 +138,13 @@ final class EngineCore: ObservableObject {
         restartTimer()
     }
 
+    /// 启动时把最近的历史记录铺进列表（标记 restored，不参与警灯/计数）
+    func restoreRecent(limit: Int) {
+        guard lines.isEmpty, limit > 0 else { return }
+        let old = HistoryLog.shared.recent(limit: limit)
+        if !old.isEmpty { lines = old }
+    }
+
     private func appendLine(pack: String, track: Int, zh: String, src: String, count: Int) {
         lines.append(SubtitleLine(pack: pack, track: track, zh: zh, src: src, at: Date(), count: count))
         if lines.count > 200 { lines.removeFirst(lines.count - 200) }

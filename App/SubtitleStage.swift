@@ -27,7 +27,10 @@ struct SubtitleStage: View {
             ScrollView(.vertical, showsIndicators: false) {
                 LazyVStack(alignment: .leading, spacing: isFullScreen ? 10 : 7) {
                     ForEach(Array(ordered.enumerated()), id: \.element.id) { idx, line in
-                        row(line, isCurrent: idx == 0)
+                        if line.restored, idx > 0, !ordered[idx - 1].restored {
+                            divider
+                        }
+                        row(line, isCurrent: idx == 0 && !line.restored)
                             .id(line.id)
                     }
                 }
@@ -81,9 +84,22 @@ struct SubtitleStage: View {
         }
     }
 
-    private func barColor(_ pack: String) -> Color {
+    private var divider: some View {
+        HStack(spacing: 8) {
+            Rectangle().fill(Color.white.opacity(0.10)).frame(height: 0.5)
+            Text("上次会话")
+                .font(.system(size: 9, weight: .medium))
+                .foregroundColor(.white.opacity(0.28))
+                .fixedSize()
+            Rectangle().fill(Color.white.opacity(0.10)).frame(height: 0.5)
+        }
+        .padding(.vertical, 6)
+    }
+
+    private func barColor(_ pack: String, restored: Bool = false) -> Color {
         switch pack {
-        case "police": return clock.policeColor
+        case "police":
+            return restored ? Color(red: 0.42, green: 0.68, blue: 1.0).opacity(0.45) : clock.policeColor
         case "npc": return Color(red: 0.75, green: 0.85, blue: 0.55)
         case "radio": return Color(red: 0.96, green: 0.55, blue: 0.85)
         case "music": return Color(red: 0.71, green: 0.61, blue: 1.0)
@@ -103,7 +119,7 @@ struct SubtitleStage: View {
 
     @ViewBuilder
     private func row(_ line: SubtitleLine, isCurrent: Bool) -> some View {
-        let color = barColor(line.pack)
+        let color = barColor(line.pack, restored: line.restored)
         let zhSize = baseSize * (isCurrent ? curZh : oldZh)
         let enSize = baseSize * (isCurrent ? curEn : oldEn)
 
@@ -124,7 +140,7 @@ struct SubtitleStage: View {
                         .font(.system(size: zhSize, weight: isCurrent ? .bold : .regular))
                         .foregroundColor(.white.opacity(isCurrent ? 1.0 : 0.40))
                         .fixedSize(horizontal: false, vertical: true)
-                    if line.count >= 2 {
+                    if line.count >= 2, !line.restored {
                         Text("×\(line.count)")
                             .font(.system(size: max(9, baseSize * 0.24), weight: .bold, design: .monospaced))
                             .foregroundColor(.orange.opacity(isCurrent ? 0.95 : 0.5))

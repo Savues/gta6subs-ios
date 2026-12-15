@@ -16,6 +16,7 @@ struct SettingsSheet: View {
 
     @AppStorage("bg.mode") private var bgMode: Int = 2
     @AppStorage("auto.mic") private var autoMic = true
+    @AppStorage("restore.limit") private var restoreLimit = 50
     @State private var host = ""
     @State private var psnId = ""
     @State private var pin = ""
@@ -67,6 +68,15 @@ struct SettingsSheet: View {
                 }
                 .buttonStyle(GlassButtonStyle(tint: .white.opacity(0.12)))
             }
+
+            HStack {
+                Text("启动恢复历史条数").font(.system(size: 12)).foregroundColor(.white.opacity(0.6))
+                Spacer()
+                Text("\(restoreLimit)").font(.system(size: 11, design: .monospaced)).foregroundColor(.white.opacity(0.5))
+            }
+            Slider(value: Binding(get: { Double(restoreLimit) },
+                                  set: { restoreLimit = Int($0) }), in: 0...200, step: 10)
+                .tint(accent)
 
             Toggle(isOn: $autoMic) {
                 Text("启动时自动开启麦克风监听")

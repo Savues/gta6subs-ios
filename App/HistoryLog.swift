@@ -104,6 +104,51 @@ final class HistoryLog {
         return counts[k] ?? 0
     }
 
+    /// 从历史文件尾部取最近 limit 条（跨天回溯），按时间正序返回
+    func recent(limit: Int) -> [SubtitleLine] {
+        guard limit > 0 else { return [] }
+        let fm = FileManager.default
+        let files = ((try? fm.contentsOfDirectory(at: docs,
+                                                  includingPropertiesForKeys: nil,
+                                                  options: [.skipsHiddenFiles])) ?? [])
+            .filter { $0.lastPathComponent.hasPrefix("subtitle-history-") && $0.pathExtension == "jsonl" }
+            .sorted { $0.lastPathComponent > $1.lastPathComponent }
+
+        var out: [SubtitleLine] = []
+        for file in files {
+            guard out.count < limit else { break }
+            guard let handle = try? FileHandle(forReadingFrom: file) else { continue }
+            defer { try? handle.close() }
+            let size = (try? handle.seekToEnd()) ?? 0
+            let chunk: UInt64 = 128 * 1024
+            let start = size > chunk ? size - chunk : 0
+            try? handle.seek(toOffset: start)
+            guard let data = try? handle.readToEnd(), let text = String(data: data, encoding: .utf8) else { continue }
+
+            var lines = text.split(separator: "\n", omittingEmptySubsequences: true)
+            // 首行可能被截断，丢弃
+            if start > 0, !lines.isEmpty { lines.removeFirst() }
+
+            for raw in lines.reversed() {
+                guard out.count < limit else { break }
+                guard let d = raw.data(using: .utf8),
+                      let obj = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { continue }
+                let zh = (obj["zh"] as? String) ?? ""
+                let src = (obj["src"] as? String) ?? ""
+                if zh.isEmpty && src.isEmpty { continue }
+                let ts = (obj["ts"] as? String) ?? ""
+                out.append(SubtitleLine(pack: (obj["pack"] as? String) ?? "",
+                                        track: (obj["track"] as? Int) ?? 0,
+                                        zh: zh,
+                                        src: src,
+                                        at: Self.isoFmt.date(from: ts) ?? Date(),
+                                        count: (obj["n"] as? Int) ?? 1,
+                                        restored: true))
+            }
+        }
+        return out.reversed()
+    }
+
     // MARK: - 文件
 
     private func writeLine(_ json: Data, day: String) {

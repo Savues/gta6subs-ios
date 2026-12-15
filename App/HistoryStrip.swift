@@ -6,7 +6,8 @@ struct HistoryStrip: View {
     @Binding var expanded: Bool
     @ObservedObject private var clock = SirenClock.shared
 
-    private var ordered: [SubtitleLine] { Array(lines.reversed()) }
+    /// 底部条只保留最近 60 条，全量在「全部历史」里
+    private var ordered: [SubtitleLine] { Array(lines.reversed().prefix(60)) }
 
     var body: some View {
         VStack(spacing: 0) {

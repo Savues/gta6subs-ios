@@ -6,6 +6,7 @@ struct ContentView: View {
     @StateObject private var stream = StreamController()
 
     @AppStorage("auto.mic") private var autoMic = true
+    @AppStorage("restore.limit") private var restoreLimit = 50
 
     @State private var showSettings = false
     @State private var showAllHistory = false
@@ -44,6 +45,7 @@ struct ContentView: View {
                 HistoryStrip(lines: engine.lines, expanded: $historyExpanded)
                     .frame(height: stripHeight)
 
+                AudioMeter(engine: engine, safeTop: geo.safeAreaInsets.top, visible: !chromeVisible)
                 chromeBar(safeTop: geo.safeAreaInsets.top)
             }
             .contentShape(Rectangle())
@@ -68,6 +70,7 @@ struct ContentView: View {
             store.reload()
             stream.engine = engine
             lastTouch = Date()
+            engine.restoreRecent(limit: restoreLimit)
             if autoMic, !engine.demoMode, !engine.view.running {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
                     if autoMic, !engine.demoMode, !engine.view.running { engine.start() }

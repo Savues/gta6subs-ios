@@ -9,6 +9,8 @@ struct SubtitleLine: Identifiable, Equatable {
     let src: String
     let at: Date
     let count: Int
+    /// 是否为启动时从历史文件恢复的旧记录（不做警灯动画、不显示 ×N）
+    var restored: Bool = false
 
     var body: String { zh.isEmpty ? src : zh }
 }
