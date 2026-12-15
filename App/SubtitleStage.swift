@@ -36,7 +36,7 @@ struct SubtitleStage: View {
                     }
                 }
                 .padding(.vertical, 4)
-                .animation(.easeOut(duration: 0.22), value: lines.first?.id)
+                .animation(.linear(duration: 0.36), value: lines.first?.id)
             }
             .simultaneousGesture(
                 DragGesture(minimumDistance: 4)
@@ -76,13 +76,8 @@ struct SubtitleStage: View {
         guard let top = ordered.first else { return }
         let id = top.id
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) {
-            if animated {
-                withAnimation(.easeInOut(duration: 0.32)) {
-                    proxy.scrollTo(id, anchor: .top)
-                }
-            } else {
-                proxy.scrollTo(id, anchor: .top)
-            }
+            // 布局动画已经负责“整块下移”，这里只做无动画对齐，避免两种运动打架
+            proxy.scrollTo(id, anchor: .top)
         }
     }
 
@@ -162,10 +157,7 @@ struct SubtitleStage: View {
         }
         .padding(.vertical, isCurrent ? 8 : 4)
         .padding(.horizontal, 10)
-        .transition(.asymmetric(
-            insertion: .offset(y: -10).combined(with: .opacity),
-            removal: .opacity
-        ))
+        .transition(.opacity)
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(isCurrent ? Color.white.opacity(0.035) : Color.clear)
