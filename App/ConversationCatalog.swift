@@ -110,11 +110,31 @@ final class ConversationCatalog {
         "TOPIC_CRIME_SCENE_HAMLET_RIFF_LOW": "案发现场"
     ]
 
+    /// 词素表：把 TOPIC_* 拆开逐词翻译，避免出现英文标签
+    private static let tokenMap: [String: String] = [
+        "GROUP": "人群", "CHAT": "闲聊", "PARTYSCENE": "派对现场", "PARTY": "派对",
+        "LISTENING": "搭话", "BLATHERING": "闲聊", "BLATHERING1": "闲聊", "BLATHERING2": "闲聊 2",
+        "ANYWHERE": "街头", "MALE": "男", "FEMALE": "女", "MALETARGET": "男路人",
+        "FEMALETARGET": "女路人", "TARGET": "对象",
+        "COUPLE": "情侣", "AGITATED": "争执", "BORED": "无聊", "COOL": "闲散",
+        "MEAN": "刻薄", "INTRIGUED": "好奇", "NO": "无", "RESPONSE": "应答",
+        "MOTEL": "旅馆", "GANG": "帮派", "GUARDING": "看场", "RIFF": "对话",
+        "CRIME": "案发", "SCENE": "现场", "HAMLET": "", "DANCER": "舞女", "PATRON": "客人",
+        "SETUP": "", "LOW": "", "HIGH": "", "MID": ""
+    ]
+
     private static func shortName(_ raw: String) -> String {
         if let zh = zhMap[raw] { return zh }
         var s = raw
         if s.hasPrefix("TOPIC_") { s.removeFirst(6) }
-        s = s.replacingOccurrences(of: "_", with: " ")
-        return s.lowercased()
+        var parts: [String] = []
+        for tok in s.split(separator: "_").map(String.init) {
+            if let zh = tokenMap[tok], !zh.isEmpty {
+                if parts.last != zh { parts.append(zh) }
+            }
+        }
+        let joined = parts.joined()
+        return joined.isEmpty ? "其他对话" : joined
     }
+
 }

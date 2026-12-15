@@ -61,10 +61,8 @@ struct ContentView: View {
                     .sheet(isPresented: $showAllHistory) { HistoryBrowserView() }
             }
             .contentShape(Rectangle())
+            // 只有点空白处才唤出顶栏；滚动/拖动不再打断沉浸
             .onTapGesture { wake() }
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 2).onChanged { _ in wake() }
-            )
             .onReceive(chromeTicker) { _ in
                 if chromeVisible, Date().timeIntervalSince(lastTouch) > 4 {
                     withAnimation(.easeInOut(duration: 0.38)) { chromeVisible = false }
