@@ -57,7 +57,6 @@ struct ContentView: View {
                     ConversationView(payload: payload)
                 }
 
-                    .frame(maxHeight: .infinity, alignment: .top)
                 chromeBar(safeTop: geo.safeAreaInsets.top)
                     .sheet(isPresented: $showAllHistory) { HistoryBrowserView() }
             }
