@@ -4,6 +4,7 @@ import SwiftUI
 struct HistoryStrip: View {
     let lines: [SubtitleLine]
     @Binding var expanded: Bool
+    var engine: EngineCore
     var onSelect: ((SubtitleLine) -> Void)? = nil
     @ObservedObject private var clock = SirenClock.shared
 
@@ -54,7 +55,7 @@ struct HistoryStrip: View {
             }
         }
         .background(StripBackground())
-        .overlay(alignment: .top) { Divider().overlay(Color.white.opacity(0.08)) }
+        .overlay(alignment: .top) { LevelDivider(engine: engine) }
     }
 
     private func color(_ pack: String) -> Color {
@@ -120,4 +121,42 @@ struct HistoryStrip: View {
         f.dateFormat = "HH:mm:ss"
         return f
     }()
+}
+
+
+/// 字幕区与历史区之间的分隔线：本身就是电平指示。
+/// 底槽常驻（1pt，白 7%），填充段随音量伸缩。
+struct LevelDivider: View {
+    @ObservedObject var engine: EngineCore
+
+    @State private var level: CGFloat = 0
+    private let ticker = Timer.publish(every: 0.08, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Rectangle()
+                    .fill(Color.white.opacity(0.07))
+                    .frame(height: 1)
+                Rectangle()
+                    .fill(Color.white.opacity(0.42))
+                    .frame(width: max(0, geo.size.width * level), height: 1)
+            }
+            .frame(maxHeight: .infinity, alignment: .top)
+        }
+        .frame(height: 2)
+        .allowsHitTesting(false)
+        .onReceive(ticker) { _ in
+            let raw: Double
+            if engine.demoMode {
+                let t = Date().timeIntervalSinceReferenceDate
+                let phrase = sin(t * 0.62) * 0.5 + 0.5
+                let syllable = sin(t * 7.3) * 0.12
+                raw = max(0.03, min(1, 0.12 + phrase * 0.72 + syllable + Double.random(in: -0.05...0.05)))
+            } else {
+                raw = max(0, min(1, (engine.view.levelDb + 58) / 42))
+            }
+            level += (CGFloat(raw) - level) * 0.35
+        }
+    }
 }

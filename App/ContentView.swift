@@ -43,7 +43,7 @@ struct ContentView: View {
                 .padding(.bottom, stripHeight)
                 .animation(.easeInOut(duration: 0.34), value: chromeVisible)
 
-                HistoryStrip(lines: engine.lines, expanded: $historyExpanded) { line in
+                HistoryStrip(lines: engine.lines, expanded: $historyExpanded, engine: engine) { line in
                     if let c = engine.conversation(pack: line.pack, track: line.track) {
                         conversation = ConversationPayload(pack: line.pack,
                                                            track: line.track,
@@ -57,9 +57,6 @@ struct ContentView: View {
                     ConversationView(payload: payload)
                 }
 
-                // 线只属于顶栏：顶栏淡出时一起消失，字幕直接吃满顶部
-                LevelLine(engine: engine, visible: chromeVisible)
-                    .padding(.top, geo.safeAreaInsets.top + 42)
                     .frame(maxHeight: .infinity, alignment: .top)
                 chromeBar(safeTop: geo.safeAreaInsets.top)
                     .sheet(isPresented: $showAllHistory) { HistoryBrowserView() }
