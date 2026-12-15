@@ -98,7 +98,16 @@ final class ConversationCatalog {
         "TOPIC_LISTENING_COUPLE": "情侣对话",
         "TOPIC_LISTENING_CREW_FEMALE": "女团伙",
         "TOPIC_LISTENING_CREW_MALE": "男团伙",
-        "TOPIC_DANCER_LISTENING_W_PATRON": "舞女与客人"
+        "TOPIC_DANCER_LISTENING_W_PATRON": "舞女与客人",
+        "TOPIC_LISTENING_GROUP": "人群闲聊",
+        "TOPIC_LISTENING_NO_RESPONSE": "无人应答",
+        "TOPIC_LISTENING_MOTELMEAN": "旅馆恶语",
+        "TOPIC_LISTENING_BORED": "无聊搭话",
+        "TOPIC_LISTENING_COOL": "闲散搭话",
+        "TOPIC_LISTENING_MEAN": "刻薄对白",
+        "TOPIC_LISTENING_INTRIGUED": "好奇搭话",
+        "TOPIC_GANG_GUARDING_RIFF": "帮派看场",
+        "TOPIC_CRIME_SCENE_HAMLET_RIFF_LOW": "案发现场"
     ]
 
     private static func shortName(_ raw: String) -> String {
