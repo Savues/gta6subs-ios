@@ -553,7 +553,7 @@ final class EngineCore: ObservableObject {
 
     private func tick() {
         // 采集看门狗：麦克风被系统打断后会一直吐 -73dBFS，检测到就重建采集
-        if view.running, usingMic, let sess {
+        if view.running, usingMic, let sess = session {
             let wall = Date().timeIntervalSince1970
             if view.levelDb < -70 {
                 if deadAudioSince == 0 { deadAudioSince = wall }
