@@ -79,6 +79,11 @@ struct SubtitleStage: View {
                 lastAutoID = lines.first?.id
                 snapToTop(proxy, animated: false)
             }
+            .onChange(of: geo.size) { _ in
+                // 竖屏/横屏切换后布局重建，重新贴顶
+                lastAutoID = lines.first?.id
+                snapToTop(proxy, animated: false)
+            }
         }
         }
     }
@@ -88,9 +93,18 @@ struct SubtitleStage: View {
     private func snapToTop(_ proxy: ScrollViewProxy, animated: Bool) {
         guard let top = ordered.first else { return }
         let id = top.id
+        // 竖屏行更高、懒加载更晚，单次 20ms 会落空；分三次重试，后面两次不带动画
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) {
-            // 布局动画已经负责“整块下移”，这里只做无动画对齐，避免两种运动打架
-            proxy.scrollTo(id, anchor: .top)
+            if animated {
+                withAnimation(.easeOut(duration: 0.18)) { proxy.scrollTo(id, anchor: .top) }
+            } else {
+                proxy.scrollTo(id, anchor: .top)
+            }
+        }
+        for delay in [0.12, 0.32] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                proxy.scrollTo(id, anchor: .top)
+            }
         }
     }
 
