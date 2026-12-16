@@ -15,9 +15,12 @@ echo "==> 生成工程（project-linux.yml）"
 rm -rf GTA6Subs.xcodeproj
 xcodegen generate --spec project-linux.yml >/dev/null
 
-echo "==> xtool 编译"
+echo "==> xtool 编译（限时 30 秒，超时视为异常）"
 # 需要出网时用 proxychains4 -q 包一层
-"$XTOOL" dev build -c release --ipa
+if ! timeout 30 "$XTOOL" dev build -c release --ipa; then
+  echo "!! 构建超过 30 秒或失败，停止" >&2
+  exit 1
+fi
 
 IPA="$ROOT/xtool/GTA6Subs.ipa"
 WORK="$ROOT/xtool/.inject"
