@@ -575,10 +575,14 @@ final class EngineCore: ObservableObject {
         // 采集看门狗：麦克风被系统打断后会一直吐 -73dBFS，检测到就重建采集
         if view.running, usingMic, let sess = session {
             let wall = Date().timeIntervalSince1970
-            if view.levelDb < -70 {
-                if deadAudioSince == 0 { deadAudioSince = wall }
-                if wall - deadAudioSince > 25 {
+            let last = capture.lastBufferAt
+            // 采集层还在，但已经连续 5 秒没送来任何音频帧 → 判定中断
+            if last > 0, wall - last > 5 {
+                if deadAudioSince == 0 {
+                    deadAudioSince = wall
+                } else if wall - deadAudioSince > 1 {
                     deadAudioSince = 0
+                    capture.resetBufferClock()
                     capture.stop()
                     capture.start()
                     gs_session_reset(sess)

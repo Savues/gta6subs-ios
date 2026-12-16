@@ -3,6 +3,8 @@ import AVFoundation
 final class AudioCapture {
     private let engine = AVAudioEngine()
     private var running = false
+    /// 最后一次收到音频帧的墙钟时间；0 表示还没开始
+    private(set) var lastBufferAt: TimeInterval = 0
 
     private var observers: [NSObjectProtocol] = []
 
@@ -79,6 +81,7 @@ final class AudioCapture {
                 guard let self, let data = buffer.floatChannelData else { return }
                 let frames = Int(buffer.frameLength)
                 if frames <= 0 { return }
+                self.lastBufferAt = Date().timeIntervalSince1970
                 var interleaved = [Float](repeating: 0, count: frames * channels)
                 for c in 0..<channels {
                     let src = data[c]
@@ -95,6 +98,11 @@ final class AudioCapture {
         } catch {
             onError?("音频启动失败：\(error.localizedDescription)")
         }
+    }
+
+    /// 重启前重置计时，避免看门狗连环触发
+    func resetBufferClock() {
+        lastBufferAt = Date().timeIntervalSince1970
     }
 
     func stop() {
