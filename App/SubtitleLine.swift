@@ -11,6 +11,8 @@ struct SubtitleLine: Identifiable, Equatable {
     let count: Int
     /// 是否为启动时从历史文件恢复的旧记录（不做警灯动画、不显示 ×N）
     var restored: Bool = false
+    /// 引擎给出的匹配置信度（0–1），0 表示没有
+    var conf: Double = 0
 
     var body: String { zh.isEmpty ? src : zh }
 }

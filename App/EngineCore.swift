@@ -189,8 +189,8 @@ final class EngineCore: ObservableObject {
         if !old.isEmpty { lines = old }
     }
 
-    private func appendLine(pack: String, track: Int, zh: String, src: String, count: Int) {
-        lines.append(SubtitleLine(pack: pack, track: track, zh: zh, src: src, at: Date(), count: count))
+    private func appendLine(pack: String, track: Int, zh: String, src: String, count: Int, conf: Double = 0) {
+        lines.append(SubtitleLine(pack: pack, track: track, zh: zh, src: src, at: Date(), count: count, conf: conf))
         if lines.count > 200 { lines.removeFirst(lines.count - 200) }
     }
 
@@ -379,7 +379,7 @@ final class EngineCore: ObservableObject {
         view.repeatCount = n
         view.position += max(0.5, cue.end - cue.start)
 
-        appendLine(pack: demoPack, track: demoTrack, zh: cue.zh, src: cue.src, count: n)
+        appendLine(pack: demoPack, track: demoTrack, zh: cue.zh, src: cue.src, count: n, conf: 0.86 + Double.random(in: 0...0.12))
 
         let dur = max(0.9, min(5.0, cue.end - cue.start))
         demoNextAt = now + dur + (demoQueue.isEmpty ? 1.5 : 0)
@@ -690,7 +690,7 @@ final class EngineCore: ObservableObject {
                 self.view.repeatCount = primaryRepeat
                 if let key = primaryKey, key != self.lastLineKey, !zh.isEmpty {
                     self.lastLineKey = key
-                    self.appendLine(pack: activePackId, track: track, zh: zh, src: src, count: primaryRepeat)
+                    self.appendLine(pack: activePackId, track: track, zh: zh, src: src, count: primaryRepeat, conf: conf)
                 }
                 self.view.secondaryPackId = bgPackId
                 self.view.secondaryTrackName = bgTitle

@@ -200,6 +200,13 @@ struct SubtitleStage: View {
                             .foregroundColor(color.opacity(0.45))
                             .lineLimit(1)
                     }
+
+                    if line.conf > 0, !line.restored {
+                        Text(String(format: "%.0f%%", line.conf * 100))
+                            .font(.system(size: max(8, baseSize * 0.17), weight: .medium, design: .monospaced))
+                            .foregroundColor(.white.opacity(0.22))
+                            .lineLimit(1)
+                    }
                 }
 
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
