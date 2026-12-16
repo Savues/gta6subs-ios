@@ -57,6 +57,12 @@ final class EngineCore: ObservableObject {
     private var lastSecondaryRepeat = 0
     private var timer: Timer?
     private let stepQueue = DispatchQueue(label: "gs.step", qos: .userInitiated)
+    private let sessionQueue = DispatchQueue(label: "gs.session", qos: .userInitiated)
+    private var buildingSession = false
+    // 主线程心跳：后台每秒检查，主线程卡住 >2s 就记日志
+    private var mainWatchdog: DispatchSourceTimer?
+    private var mainTickAt: TimeInterval = 0
+    private var mainStallPending = false
     private var stepInFlight = false
     private var lastLevelDb: Double = -100
 
@@ -121,8 +127,13 @@ final class EngineCore: ObservableObject {
         subtitles.configure(packs: packs)
 
         capture.onReady = { [weak self] rate, ch in
-            guard let self else { return }
-            self.buildSession(sampleRate: rate, channels: ch)
+            guard let self, !self.buildingSession else { return }
+            self.buildingSession = true
+            // 建会话要 mmap 索引 + 打开 SQLite（含 233MB 警频库），不能放主线程
+            sessionQueue.async {
+                self.buildSession(sampleRate: rate, channels: ch)
+                self.buildingSession = false
+            }
         }
         capture.onFrames = { [weak self] samples, frames in
             guard let self, let sess = self.session else { return }
@@ -139,6 +150,8 @@ final class EngineCore: ObservableObject {
             }
         }
         usingMic = true
+        mainTickAt = Date().timeIntervalSince1970
+        startMainWatchdog()
         UIApplication.shared.isIdleTimerDisabled = true
         // 从后台/锁屏回来时，音频会话通常已经失效，立即重建而不是等 25 秒
         if activeObserver == nil {
@@ -678,7 +691,49 @@ final class EngineCore: ObservableObject {
 
     // MARK: - step loop
 
+    private static func hms(_ t: TimeInterval) -> String {
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm:ss"
+        return f.string(from: Date(timeIntervalSince1970: t))
+    }
+
+    private func writeLog(_ line: String) {
+        let url = logFileURL
+        if !FileManager.default.fileExists(atPath: url.path) {
+            FileManager.default.createFile(atPath: url.path, contents: nil)
+        }
+        if let h = try? FileHandle(forWritingTo: url) {
+            try? h.seekToEnd()
+            try? h.write(contentsOf: Data(line.utf8))
+            try? h.close()
+        }
+    }
+
+    private func startMainWatchdog() {
+        mainWatchdog?.cancel()
+        let t = DispatchSource.makeTimerSource(queue: stepQueue)
+        t.schedule(deadline: .now() + 1, repeating: 1)
+        t.setEventHandler { [weak self] in
+            guard let self else { return }
+            let now = Date().timeIntervalSince1970
+            if self.mainTickAt > 0, now - self.mainTickAt > 2.0, !self.mainStallPending {
+                self.mainStallPending = true
+                self.writeLog("=== \(Self.hms(now)) ===\n[app] 主线程无响应 \(String(format: "%.1f", now - self.mainTickAt))s\n")
+            }
+        }
+        t.resume()
+        mainWatchdog = t
+    }
+
     private func tick() {
+        // 主线程恢复时记一条
+        let nowMain = Date().timeIntervalSince1970
+        if mainStallPending, mainTickAt > 0 {
+            mainStallPending = false
+            writeLog("=== \(Self.hms(nowMain)) ===\n[app] 主线程恢复，停顿 \(String(format: "%.1f", nowMain - mainTickAt))s\n")
+        }
+        mainTickAt = nowMain
+
         // 采集看门狗：麦克风被系统打断后会一直吐 -73dBFS，检测到就重建采集
         if view.running, usingMic, let sess = session {
             let wall = Date().timeIntervalSince1970

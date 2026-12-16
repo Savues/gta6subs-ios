@@ -95,10 +95,6 @@ final class AudioCapture {
             try? session.setCategory(.playAndRecord, mode: .measurement,
                                      options: [.mixWithOthers, .defaultToSpeaker, .allowBluetooth])
             try session.setActive(true)
-        } catch {
-            // 其他错误：短暂等待后重试一次
-            Thread.sleep(forTimeInterval: 0.15)
-            try session.setActive(true)
         }
     }
 
