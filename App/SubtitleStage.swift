@@ -63,15 +63,6 @@ struct SubtitleStage: View {
 
                 // 布局驱动归位：最上面那行没贴顶就修正。
                 // 不依赖“插入事件”，也不猜滚动距离，字体多大都准。
-                // 顶行带 4pt 内边距，minY 至少是 4；阈值低于它就会每帧自激
-                if !isBrowsing, let top = ordered.first, let rect = frames[top.id],
-                   (rect.minY > 12 || rect.minY < -12) {
-                    var t = Transaction()
-                    t.animation = nil
-                    withTransaction(t) {
-                        proxy.scrollTo(top.id, anchor: .top)
-                    }
-                }
             }
             .simultaneousGesture(
                 DragGesture(minimumDistance: 4)
@@ -80,6 +71,11 @@ struct SubtitleStage: View {
             .onChange(of: lines.last?.id) { id in
                 guard !isBrowsing, id != lastAutoID else { return }
                 lastAutoID = id
+                snapToTopInstantly(proxy)
+            }
+            .onChange(of: geo.size) { _ in
+                // 旋转后内容高度变了，重新贴顶一次（不参与布局回调，避免反复重排）
+                lastAutoID = lines.last?.id
                 snapToTopInstantly(proxy)
             }
             .onReceive(ticker) { _ in

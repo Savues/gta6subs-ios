@@ -61,6 +61,7 @@ final class EngineCore: ObservableObject {
     /// 引擎日志写盘专用队列，避免主线程卡在文件 IO
     private let logQueue = DispatchQueue(label: "gs.enginelog", qos: .utility)
     private let watchQueue = DispatchQueue(label: "gs.watchdog", qos: .utility)
+    private let sessionLock = NSLock()
     private var stepStartedAt: TimeInterval = 0
     /// 主线程当前执行到哪一步（卡死时由看门狗报出来）
     private var mainPhase = "idle"
@@ -170,7 +171,7 @@ final class EngineCore: ObservableObject {
                 self.deadAudioSince = 0
                 self.appendAppLog("回到前台 → 重建采集")
                 self.capture.restart(reason: "回到前台")
-                if let s = self.session { self.stepQueue.async { gs_session_reset(s) } }
+                if let s = self.session { self.stepQueue.async { self.sessionLock.lock(); gs_session_reset(s); self.sessionLock.unlock() } }
             }
         }
         capture.start()
@@ -333,14 +334,17 @@ final class EngineCore: ObservableObject {
     /// debug_report 与 step 共用同一个 session，必须串行在同一队列上
     private func flushEngineLog() {
         guard let sess = session else { return }
-        stepQueue.async { [weak self] in
+        // 放到日志队列，不再占用 stepQueue（之前 step 排在它后面会显示“卡住”）
+        logQueue.async { [weak self] in
             self?.doFlushLog(sess)
         }
     }
 
     private func doFlushLog(_ sess: UnsafeMutableRawPointer) {
         var buf = [CChar](repeating: 0, count: 32768)
+        sessionLock.lock()
         let n = gs_session_debug_report(sess, &buf, Int32(buf.count))
+        sessionLock.unlock()
         guard n > 0 else { return }
         let text = buf.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
         guard !text.isEmpty else { return }
@@ -537,7 +541,7 @@ final class EngineCore: ObservableObject {
 
     func applyTuningNow() {
         guard let sess = session else { return }
-        stepQueue.async { [weak self] in self?.applyTuning(to: sess) }
+        stepQueue.async { [weak self] in self?.sessionLock.lock(); self?.applyTuning(to: sess); self?.sessionLock.unlock() }
         restartTimer()
         view.statusText = "参数已更新：" + RecognitionSettings.summary
     }
@@ -786,7 +790,7 @@ final class EngineCore: ObservableObject {
                     restartStreak += 1
                     let gap = String(format: "%.1f", wall - last)
                     if restartStreak >= 2 {
-                        self.stepQueue.async { gs_session_reset(sess) }
+                        self.stepQueue.async { self.sessionLock.lock(); gs_session_reset(sess); self.sessionLock.unlock() }
                         restartStreak = 0
                         self.appendAppLog("采集中断 \(gap)s → 重启采集 + 重置引擎（连续第 2 次）")
                     } else {
