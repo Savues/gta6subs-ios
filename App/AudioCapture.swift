@@ -49,7 +49,7 @@ final class AudioCapture {
         // 服务重置后类别会丢，重新设一次
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playAndRecord, mode: .measurement,
-                                 options: [.mixWithOthers, .defaultToSpeaker, .allowBluetooth])
+                                 options: [.duckOthers, .defaultToSpeaker, .allowBluetooth])
         try? session.setActive(true)
         engine.stop()
         engine.inputNode.removeTap(onBus: 0)
@@ -78,7 +78,7 @@ final class AudioCapture {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playAndRecord,
                                     mode: .measurement,
-                                    options: [.mixWithOthers, .defaultToSpeaker, .allowBluetooth])
+                                    options: [.duckOthers, .defaultToSpeaker, .allowBluetooth])
             try session.setActive(true)
 
             let input = engine.inputNode
