@@ -333,6 +333,15 @@ final class EngineCore: ObservableObject {
         view.running = false
         view.stateLabel = "未启动"
         view.statusText = "演示已停止"
+
+        // 退出演示后立即恢复收音：App 的默认状态就是"一直在听"
+        let autoMic = UserDefaults.standard.object(forKey: "auto.mic") as? Bool ?? true
+        if autoMic {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                guard let self, !self.view.running else { return }
+                self.start()
+            }
+        }
     }
 
     /// 一段一段地播：随机取一个 track 的全部 cue，按真实时长逐句吐出，
