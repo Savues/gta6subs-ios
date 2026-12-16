@@ -268,6 +268,7 @@ final class EngineCore: ObservableObject {
 
     private var engineLogTimer: Timer?
     private var deadAudioSince: TimeInterval = 0
+    private var lastLossLogAt: TimeInterval = 0
     private var activeObserver: NSObjectProtocol?
     /// 当前是否为麦克风采集模式（串流模式不走看门狗）
     private var usingMic = false
@@ -775,7 +776,17 @@ final class EngineCore: ObservableObject {
                 // state=3 时区分"安静"与"真断"：低于静音阈值就是环境安静，不是故障
                 if state == 3 {
                     let gate = RecognitionSettings.silenceDb
-                    self.view.stateLabel = level < gate + 3 ? "安静待机" : "信号丢失"
+                    let quiet = level < gate + 3
+                    self.view.stateLabel = quiet ? "安静待机" : "信号丢失"
+                    if !quiet {
+                        let now = Date().timeIntervalSince1970
+                        if now - self.lastLossLogAt > 10 {
+                            self.lastLossLogAt = now
+                            let buf = self.capture.lastBufferAt
+                            let gap = buf > 0 ? String(format: "%.1f", now - buf) : "?"
+                            self.appendAppLog("信号丢失 state=3 level=\(Int(level))dB gate=\(Int(gate))dB 距上次音频帧=\(gap)s")
+                        }
+                    }
                 } else {
                     self.view.stateLabel = label
                 }

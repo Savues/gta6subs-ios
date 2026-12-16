@@ -74,6 +74,28 @@ struct ContentView: View {
                 if h < 500, historyExpanded { historyExpanded = false }
             }
         }
+        .overlay(alignment: .top) {
+            if engine.view.running, !engine.demoMode, engine.view.stateLabel == "信号丢失" {
+                HStack(spacing: 7) {
+                    Circle()
+                        .fill(Color(red: 1.0, green: 0.27, blue: 0.23))
+                        .frame(width: 7, height: 7)
+                    Text("信号丢失")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(Color(red: 1.0, green: 0.55, blue: 0.5))
+                    Text("正在自动恢复")
+                        .font(.system(size: 11))
+                        .foregroundColor(.white.opacity(0.45))
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Color(red: 0.5, green: 0.1, blue: 0.1).opacity(0.55), in: Capsule())
+                .overlay(Capsule().stroke(Color(red: 1.0, green: 0.3, blue: 0.25).opacity(0.45), lineWidth: 1))
+                .padding(.top, 6)
+                .transition(.move(edge: .top).combined(with: .opacity))
+                .animation(.easeInOut(duration: 0.25), value: engine.view.stateLabel)
+            }
+        }
         .preferredColorScheme(.dark)
         // 提示系统隐藏底部 Home 指示条（iOS 16+）。系统仍会在触摸时短暂显示
         .persistentSystemOverlays(.hidden)
