@@ -45,7 +45,8 @@ struct HistoryStrip: View {
                 .overlay(Capsule().stroke(statusTint.opacity(0.35), lineWidth: 1))
                 .opacity(engine.view.running ? 1 : 0)
                 .animation(.easeInOut(duration: 0.2), value: engine.view.stateLabel)
-                .allowsHitTesting(false)
+                .contentShape(Rectangle())
+                .onTapGesture { onWake?() }
 
                 HStack(spacing: 0) {
                     Button {
@@ -82,6 +83,7 @@ struct HistoryStrip: View {
                 }
             }
             .frame(height: 26)
+            .contentShape(Rectangle())
 
             if expanded {
                 ScrollView(.vertical, showsIndicators: false) {
