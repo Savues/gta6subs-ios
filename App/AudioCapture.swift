@@ -84,6 +84,24 @@ final class AudioCapture {
         }
     }
 
+    /// 激活会话。若系统拒绝打断型配置（'!act' = 560557684，
+    /// 常见于后台/被宿主占用），降级为混音模式再试。
+    private func activate(_ session: AVAudioSession) throws {
+        do {
+            try session.setActive(true)
+            return
+        } catch let e as NSError where e.code == 560_557_684 {
+            onError?("会话拒绝独占（'!act'），降级为混音模式")
+            try? session.setCategory(.playAndRecord, mode: .measurement,
+                                     options: [.mixWithOthers, .defaultToSpeaker, .allowBluetooth])
+            try session.setActive(true)
+        } catch {
+            // 其他错误：短暂等待后重试一次
+            Thread.sleep(forTimeInterval: 0.15)
+            try session.setActive(true)
+        }
+    }
+
     private func startEngine() {
         guard !running else { return }
         do {
@@ -91,21 +109,7 @@ final class AudioCapture {
             try session.setCategory(.playAndRecord,
                                     mode: .measurement,
                                     options: [.duckOthers, .defaultToSpeaker, .allowBluetooth])
-            // 激活可能因宿主占用返回 '!act'，重试几次再放弃
-            var activated = false
-            var lastErr: Error?
-            for attempt in 0..<3 {
-                do {
-                    try session.setActive(true)
-                    activated = true
-                    break
-                } catch {
-                    lastErr = error
-                    Thread.sleep(forTimeInterval: 0.15)
-                    if attempt == 2 { throw lastErr ?? error }
-                }
-            }
-            guard activated else { throw lastErr ?? NSError(domain: "audio", code: -1) }
+            try activate(session)
 
             let input = engine.inputNode
             let format = input.outputFormat(forBus: 0)
