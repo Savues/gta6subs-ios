@@ -4,7 +4,7 @@ import SwiftUI
 struct HistoryStrip: View {
     let lines: [SubtitleLine]
     @Binding var expanded: Bool
-    var engine: EngineCore
+    @ObservedObject var engine: EngineCore
     /// 字幕区当前可见的行 id（由 SubtitleStage 实测得出），这里要排除
     var exclude: Set<UUID> = []
     var onSelect: ((SubtitleLine) -> Void)? = nil
@@ -32,13 +32,23 @@ struct HistoryStrip: View {
                         Text("\(lines.count)")
                             .font(.system(size: 10, design: .monospaced))
                             .foregroundColor(.white.opacity(0.22))
-                        Spacer()
                     }
                     .padding(.leading, 18)
                     .frame(height: 26)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+
+                // 中间：识别状态（等待对话 / 识别中 / 音频中断）
+                Text(engine.view.running ? engine.view.stateLabel : "")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundColor(engine.audioStalled
+                                     ? Color(red: 1.0, green: 0.38, blue: 0.32)
+                                     : .white.opacity(0.26))
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
+                    .onTapGesture { onWake?() }
+                    .animation(.easeInOut(duration: 0.2), value: engine.view.stateLabel)
 
                 // 右侧箭头：展开 / 收起
                 Button {

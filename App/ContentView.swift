@@ -136,7 +136,9 @@ struct ContentView: View {
 
     // MARK: - 悬浮 chrome
 
+    @ViewBuilder
     private func chromeBar(safeTop: CGFloat) -> some View {
+        let expandedNow = historyExpanded && !forceCollapsed
         VStack(spacing: 0) {
             HStack(spacing: 7) {
                 Circle()
