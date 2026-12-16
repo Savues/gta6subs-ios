@@ -3,6 +3,9 @@ import AVFoundation
 final class AudioCapture {
     private let engine = AVAudioEngine()
     private var running = false
+    private var restarting = false
+    private var lastRestartAt: TimeInterval = 0
+    private let restartCooldown: TimeInterval = 3.0
     /// 最后一次收到音频帧的墙钟时间；0 表示还没开始
     private(set) var lastBufferAt: TimeInterval = 0
 
@@ -45,6 +48,11 @@ final class AudioCapture {
     /// 采集失效时重建引擎（AVAudioSession 被打断后用）
     func restart(reason: String) {
         guard running else { return }
+        // 我们自己的 stop/start 也会触发「引擎配置变化」，不设冷却会自我循环
+        let now = Date().timeIntervalSince1970
+        guard !restarting, now - lastRestartAt > restartCooldown else { return }
+        restarting = true
+        lastRestartAt = now
         onError?("音频已恢复（\(reason)）")
         // 服务重置后类别会丢，重新设一次
         let session = AVAudioSession.sharedInstance()
@@ -55,7 +63,9 @@ final class AudioCapture {
         engine.inputNode.removeTap(onBus: 0)
         running = false
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
-            self?.startEngine()
+            guard let self else { return }
+            self.startEngine()
+            self.restarting = false
         }
     }
 
@@ -110,7 +120,10 @@ final class AudioCapture {
             engine.prepare()
             try engine.start()
             running = true
+            restarting = false
+            lastRestartAt = Date().timeIntervalSince1970
         } catch {
+            running = false
             onError?("音频启动失败：\(error.localizedDescription)")
         }
     }

@@ -133,6 +133,7 @@ final class EngineCore: ObservableObject {
         capture.onError = { [weak self] message in
             DispatchQueue.main.async {
                 self?.view.statusText = message
+                self?.appendAppLog("采集事件：\(message)")
             }
         }
         usingMic = true
