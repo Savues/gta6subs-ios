@@ -126,7 +126,7 @@ final class EngineCore: ObservableObject {
         }
         capture.onFrames = { [weak self] samples, frames in
             guard let self, let sess = self.session else { return }
-            if frames > 0 { self.restartStreak = 0 }
+            if frames > 0 { self.restartStreak = 0; self.audioStalled = false }
             samples.withUnsafeBufferPointer { buf in
                 gs_session_push_interleaved_float(sess, buf.baseAddress, Int32(frames))
             }
@@ -272,6 +272,7 @@ final class EngineCore: ObservableObject {
     private var engineLogTimer: Timer?
     private var deadAudioSince: TimeInterval = 0
     private var restartStreak = 0
+    @Published var audioStalled = false
     private var lastLossLogAt: TimeInterval = 0
     private var lostSince: TimeInterval = 0
     /// 只有持续丢失超过 2.5 秒才弹横幅；段与段之间的短暂掉锁是正常的
@@ -685,6 +686,7 @@ final class EngineCore: ObservableObject {
                     deadAudioSince = wall
                 } else if wall - deadAudioSince > 0.4 {
                     deadAudioSince = 0
+                    self.audioStalled = true
                     capture.resetBufferClock()
                     capture.stop()
                     capture.start()
@@ -790,30 +792,19 @@ final class EngineCore: ObservableObject {
 
             DispatchQueue.main.async {
                 // state=3 时区分"安静"与"真断"：低于静音阈值就是环境安静，不是故障
-                if state == 3 {
-                    let gate = RecognitionSettings.silenceDb
-                    let quiet = level < gate + 8
-                    self.view.stateLabel = quiet ? "安静待机" : "信号丢失"
-                    let nowTs = Date().timeIntervalSince1970
-                    if !quiet {
-                        if self.lostSince == 0 { self.lostSince = nowTs }
-                        self.showLossBanner = nowTs - self.lostSince > 3.0
-                    } else {
-                        self.lostSince = 0
-                        self.showLossBanner = false
-                    }
-                    if !quiet {
-                        let now = nowTs
-                        if now - self.lastLossLogAt > 10 {
-                            self.lastLossLogAt = now
-                            let buf = self.capture.lastBufferAt
-                            let gap = buf > 0 ? String(format: "%.1f", now - buf) : "?"
-                            self.appendAppLog("信号丢失 state=3 level=\(Int(level))dB gate=\(Int(gate))dB 距上次音频帧=\(gap)s")
-                        }
-                    }
+                let gate = RecognitionSettings.silenceDb
+                let quiet = level < gate + 8
+                if self.audioStalled {
+                    self.view.stateLabel = "音频中断"
+                    self.showLossBanner = true
+                } else if state == 2 {
+                    self.view.stateLabel = "识别中"
+                    self.showLossBanner = false
+                } else if quiet {
+                    self.view.stateLabel = "等待对话"
+                    self.showLossBanner = false
                 } else {
-                    self.view.stateLabel = label
-                    self.lostSince = 0
+                    self.view.stateLabel = "识别中"
                     self.showLossBanner = false
                 }
                 self.view.packId = activePackId

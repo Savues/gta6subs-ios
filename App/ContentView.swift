@@ -80,10 +80,10 @@ struct ContentView: View {
                     Circle()
                         .fill(Color(red: 1.0, green: 0.27, blue: 0.23))
                         .frame(width: 7, height: 7)
-                    Text("信号丢失")
+                    Text("音频中断")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(Color(red: 1.0, green: 0.55, blue: 0.5))
-                    Text("正在自动恢复")
+                    Text("正在自动恢复采集")
                         .font(.system(size: 11))
                         .foregroundColor(.white.opacity(0.45))
                 }
