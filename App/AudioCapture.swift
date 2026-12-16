@@ -26,6 +26,16 @@ final class AudioCapture {
                                         object: nil, queue: .main) { [weak self] _ in
             self?.restart(reason: "音频路由变化")
         })
+        // 引擎自身配置变化会静默停止，必须重启（常见于拔插耳机、切换输出）
+        observers.append(nc.addObserver(forName: .AVAudioEngineConfigurationChange,
+                                        object: engine, queue: .main) { [weak self] _ in
+            self?.restart(reason: "引擎配置变化")
+        })
+        // 音频服务重启：所有引擎失效，且不会触发 interruption
+        observers.append(nc.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification,
+                                        object: nil, queue: .main) { [weak self] _ in
+            self?.restart(reason: "音频服务重置")
+        })
     }
 
     deinit {
@@ -36,6 +46,11 @@ final class AudioCapture {
     func restart(reason: String) {
         guard running else { return }
         onError?("音频已恢复（\(reason)）")
+        // 服务重置后类别会丢，重新设一次
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playAndRecord, mode: .measurement,
+                                 options: [.mixWithOthers, .defaultToSpeaker, .allowBluetooth])
+        try? session.setActive(true)
         engine.stop()
         engine.inputNode.removeTap(onBus: 0)
         running = false
@@ -63,7 +78,7 @@ final class AudioCapture {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playAndRecord,
                                     mode: .measurement,
-                                    options: [.duckOthers, .defaultToSpeaker, .allowBluetooth])
+                                    options: [.mixWithOthers, .defaultToSpeaker, .allowBluetooth])
             try session.setActive(true)
 
             let input = engine.inputNode
