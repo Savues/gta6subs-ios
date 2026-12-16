@@ -44,8 +44,7 @@ struct ContentView: View {
                                       onSelectLine: { openConversation($0) },
                                       onVisibleChange: { ids in
                                           if ids != visibleIDs { visibleIDs = ids }
-                                      },
-                                      onBrowse: { showAllHistory = true })
+                                      })
                             .padding(.horizontal, horizontalInset(geo))
                     }
                 }
