@@ -6,8 +6,6 @@ struct SubtitleStage: View {
     let lines: [SubtitleLine]
     var baseSize: CGFloat
     var isFullScreen: Bool = false
-    /// 分组标签（npc 话题 / radio 频道 / music 歌手）
-    var onGroupLabel: ((SubtitleLine) -> String?)? = nil
     /// 点开某一行，查看它的完整对话
     var onSelectLine: ((SubtitleLine) -> Void)? = nil
     /// 报告"当前真正可见"的行 id（按帧相交计算）
@@ -23,6 +21,7 @@ struct SubtitleStage: View {
     @State private var browsingUntil: Date = .distantPast
     @ObservedObject private var clock = SirenClock.shared
     @State private var lastAutoID: UUID?
+    @State private var lastSnapAt: TimeInterval = 0
 
     private let ticker = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
 
@@ -64,8 +63,11 @@ struct SubtitleStage: View {
 
                 // 布局驱动归位：最上面那行没贴顶就修正。
                 // 不依赖“插入事件”，也不猜滚动距离，字体多大都准。
+                // 顶行带 4pt 内边距，minY 至少是 4；阈值低于它就会每帧自激
+                let now = Date().timeIntervalSince1970
                 if !isBrowsing, let top = ordered.first, let rect = frames[top.id],
-                   rect.minY > 1 || rect.minY < -1 {
+                   (rect.minY > 12 || rect.minY < -12), now - lastSnapAt > 0.25 {
+                    lastSnapAt = now
                     var t = Transaction()
                     t.animation = nil
                     withTransaction(t) {
@@ -194,7 +196,7 @@ struct SubtitleStage: View {
                         .kerning(1.1)
                         .foregroundColor(color.opacity(0.85))
 
-                    if let topic = onGroupLabel?(line) {
+                    if let topic = line.group {
                         Text("· \(topic)")
                             .font(.system(size: max(8, baseSize * 0.19), weight: .medium))
                             .foregroundColor(color.opacity(0.45))

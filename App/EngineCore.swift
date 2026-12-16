@@ -263,7 +263,10 @@ final class EngineCore: ObservableObject {
 
     private func appendLine(pack: String, track: Int, zh: String, src: String, count: Int, conf: Double = 0, votes: Int = 0, rarity: Double = 0) {
         if Self.minConfidence > 0, conf > 0, conf * 100 < Self.minConfidence { return }
-        lines.append(SubtitleLine(pack: pack, track: track, zh: zh, src: src, at: Date(), count: count, conf: conf, votes: votes, rarity: rarity))
+        // 分组标签在生成时算一次，渲染时直接用（groupLabel 要拿锁，不能每帧调）
+        let group = subtitles.groupLabel(packId: pack, track: track)
+        lines.append(SubtitleLine(pack: pack, track: track, zh: zh, src: src, at: Date(),
+                                  count: count, conf: conf, votes: votes, rarity: rarity, group: group))
         if lines.count > 200 { lines.removeFirst(lines.count - 200) }
     }
 

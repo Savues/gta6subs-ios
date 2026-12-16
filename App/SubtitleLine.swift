@@ -16,6 +16,8 @@ struct SubtitleLine: Identifiable, Equatable {
     /// 匹配票数与稀少度（诊断用）
     var votes: Int = 0
     var rarity: Double = 0
+    /// 分组标签（npc 话题 / 电台频道 / 歌手），生成时算好，避免每帧查库
+    var group: String? = nil
 
     var body: String { zh.isEmpty ? src : zh }
 }

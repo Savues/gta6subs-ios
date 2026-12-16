@@ -40,7 +40,6 @@ struct ContentView: View {
                         Spacer()
                     } else {
                         SubtitleStage(lines: engine.lines, baseSize: stageBase,
-                                      onGroupLabel: { engine.groupLabel(pack: $0.pack, track: $0.track) },
                                       onSelectLine: { openConversation($0) },
                                       onVisibleChange: { ids in
                                           if ids != visibleIDs { visibleIDs = ids }
