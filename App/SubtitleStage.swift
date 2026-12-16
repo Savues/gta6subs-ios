@@ -65,23 +65,23 @@ struct SubtitleStage: View {
                 DragGesture(minimumDistance: 4)
                     .onChanged { _ in browsingUntil = Date().addingTimeInterval(returnDelay) }
             )
-            .onChange(of: lines.first?.id) { id in
+            .onChange(of: lines.last?.id) { id in
                 guard !isBrowsing, id != lastAutoID else { return }
                 lastAutoID = id
                 snapToTop(proxy, animated: true)
             }
             .onReceive(ticker) { _ in
-                guard !isBrowsing, lastAutoID != lines.first?.id else { return }
-                lastAutoID = lines.first?.id
+                guard !isBrowsing, lastAutoID != lines.last?.id else { return }
+                lastAutoID = lines.last?.id
                 snapToTop(proxy, animated: true)
             }
             .onAppear {
-                lastAutoID = lines.first?.id
+                lastAutoID = lines.last?.id
                 snapToTop(proxy, animated: false)
             }
             .onChange(of: geo.size) { _ in
                 // 竖屏/横屏切换后布局重建，重新贴顶
-                lastAutoID = lines.first?.id
+                lastAutoID = lines.last?.id
                 snapToTop(proxy, animated: false)
             }
         }
