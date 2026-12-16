@@ -22,6 +22,8 @@ struct SubtitleStage: View {
     @ObservedObject private var clock = SirenClock.shared
     @State private var lastAutoID: UUID?
     @State private var lastSnapAt: TimeInterval = 0
+    /// 布局兜底：同一个顶行只修一次，避免自激
+    @State private var layoutSnapID: UUID?
 
     private let ticker = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
 
@@ -32,8 +34,52 @@ struct SubtitleStage: View {
     var body: some View {
         GeometryReader { geo in
         ScrollViewReader { proxy in
-            ScrollView(.vertical, showsIndicators: false) {
-                VStack(alignment: .leading, spacing: isFullScreen ? 10 : 7) {
+            anchoredScroll
+                .coordinateSpace(name: "stageSpace")
+                .onPreferenceChange(RowFrameKey.self) { frames in
+                    handleFrames(frames, proxy: proxy, height: geo.size.height)
+                }
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 4)
+                        .onChanged { _ in browsingUntil = Date().addingTimeInterval(returnDelay) }
+                )
+                .onChange(of: lines.last?.id) { id in
+                    guard !isBrowsing, id != lastAutoID else { return }
+                    lastAutoID = id
+                    snapToTopInstantly(proxy)
+                }
+                .onReceive(ticker) { _ in
+                    guard !isBrowsing, lastAutoID != lines.last?.id, let top = ordered.first else { return }
+                    lastAutoID = lines.last?.id
+                    withAnimation(.easeOut(duration: 0.22)) { proxy.scrollTo(top.id, anchor: .top) }
+                }
+                .onAppear {
+                    lastAutoID = lines.last?.id
+                    snapToTop(proxy, animated: false)
+                }
+                .onChange(of: geo.size) { _ in
+                    lastAutoID = lines.last?.id
+                    snapToTopInstantly(proxy)
+                }
+            }
+        }
+        }
+
+    // MARK: - 视图片段
+
+    /// iOS 17+：内容增长时保持顶部锚定，不需要每次手动 scrollTo
+    @ViewBuilder
+    private var anchoredScroll: some View {
+        if #available(iOS 17.0, *) {
+            scrollContent.defaultScrollAnchor(.top)
+        } else {
+            scrollContent
+        }
+    }
+
+    private var scrollContent: some View {
+        ScrollView(.vertical, showsIndicators: false) {
+            VStack(alignment: .leading, spacing: isFullScreen ? 10 : 7) {
                     ForEach(Array(ordered.enumerated()), id: \.element.id) { idx, line in
                         if line.restored, idx > 0, !ordered[idx - 1].restored {
                             divider
@@ -51,55 +97,22 @@ struct SubtitleStage: View {
                     }
                 }
                 .padding(.vertical, 4)
-            }
-            .coordinateSpace(name: "stageSpace")
-            .onPreferenceChange(RowFrameKey.self) { frames in
-                let h = geo.size.height
-                var vis = Set<UUID>()
-                for (id, rect) in frames where rect.maxY > 0 && rect.minY < h {
-                    vis.insert(id)
-                }
-                onVisibleChange?(vis)
-
-                // 布局驱动归位：最上面那行没贴顶就修正。
-                // 不依赖“插入事件”，也不猜滚动距离，字体多大都准。
-            }
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 4)
-                    .onChanged { _ in browsingUntil = Date().addingTimeInterval(returnDelay) }
-            )
-            .onChange(of: lines.last?.id) { id in
-                guard !isBrowsing, id != lastAutoID else { return }
-                lastAutoID = id
-                snapToTopInstantly(proxy)
-            }
-            .onChange(of: geo.size) { _ in
-                // 旋转后内容高度变了，重新贴顶一次（不参与布局回调，避免反复重排）
-                lastAutoID = lines.last?.id
-                snapToTopInstantly(proxy)
-            }
-            .onReceive(ticker) { _ in
-                // 只处理"浏览结束回到最新"，不做常规强拉
-                guard !isBrowsing, lastAutoID != lines.last?.id, let top = ordered.first else { return }
-                lastAutoID = lines.last?.id
-                withAnimation(.easeOut(duration: 0.22)) {
-                    proxy.scrollTo(top.id, anchor: .top)
-                }
-            }
-            .onAppear {
-                lastAutoID = lines.last?.id
-                snapToTop(proxy, animated: false)
-            }
-            .onChange(of: curZh) { _ in snapToTop(proxy, animated: false) }
-            .onChange(of: oldZh) { _ in snapToTop(proxy, animated: false) }
-            .onChange(of: curEn) { _ in snapToTop(proxy, animated: false) }
-            .onChange(of: oldEn) { _ in snapToTop(proxy, animated: false) }
-            .onChange(of: geo.size) { _ in
-                // 竖屏/横屏切换后布局重建，重新贴顶
-                lastAutoID = lines.last?.id
-                snapToTop(proxy, animated: false)
-            }
         }
+    }
+
+    private func handleFrames(_ frames: [UUID: CGRect], proxy: ScrollViewProxy, height: CGFloat) {
+        var vis = Set<UUID>()
+        for (id, rect) in frames where rect.maxY > 0 && rect.minY < height {
+            vis.insert(id)
+        }
+        onVisibleChange?(vis)
+
+        if !isBrowsing, let top = ordered.first, let rect = frames[top.id],
+           (rect.minY > 12 || rect.minY < -12), layoutSnapID != top.id {
+            layoutSnapID = top.id
+            var t = Transaction()
+            t.animation = nil
+            withTransaction(t) { proxy.scrollTo(top.id, anchor: .top) }
         }
     }
 
