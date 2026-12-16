@@ -126,6 +126,7 @@ final class EngineCore: ObservableObject {
         }
         capture.onFrames = { [weak self] samples, frames in
             guard let self, let sess = self.session else { return }
+            if frames > 0 { self.restartStreak = 0 }
             samples.withUnsafeBufferPointer { buf in
                 gs_session_push_interleaved_float(sess, buf.baseAddress, Int32(frames))
             }
@@ -269,6 +270,7 @@ final class EngineCore: ObservableObject {
 
     private var engineLogTimer: Timer?
     private var deadAudioSince: TimeInterval = 0
+    private var restartStreak = 0
     private var lastLossLogAt: TimeInterval = 0
     private var lostSince: TimeInterval = 0
     /// 只有持续丢失超过 2.5 秒才弹横幅；段与段之间的短暂掉锁是正常的
@@ -677,7 +679,7 @@ final class EngineCore: ObservableObject {
             let wall = Date().timeIntervalSince1970
             let last = capture.lastBufferAt
             // 采集层还在，但已经连续 5 秒没送来任何音频帧 → 判定中断
-            if last > 0, wall - last > 2.5 {
+            if last > 0, wall - last > 4.0 {
                 if deadAudioSince == 0 {
                     deadAudioSince = wall
                 } else if wall - deadAudioSince > 0.4 {
@@ -685,9 +687,18 @@ final class EngineCore: ObservableObject {
                     capture.resetBufferClock()
                     capture.stop()
                     capture.start()
-                    gs_session_reset(sess)
+
+                    // 只在连续两次重启仍无帧时才重置引擎：
+                    // 重置会让锁定状态清零，本身就会造成一次"丢失"
+                    restartStreak += 1
                     let gap = String(format: "%.1f", wall - last)
-                    self.appendAppLog("采集中断 \(gap)s 无音频帧 → 重启采集并重置引擎")
+                    if restartStreak >= 2 {
+                        gs_session_reset(sess)
+                        restartStreak = 0
+                        self.appendAppLog("采集中断 \(gap)s → 重启采集 + 重置引擎（连续第 2 次）")
+                    } else {
+                        self.appendAppLog("采集中断 \(gap)s → 仅重启采集（保留锁定状态）")
+                    }
                     view.statusText = "音频中断，已自动重启采集"
                 }
             } else {
