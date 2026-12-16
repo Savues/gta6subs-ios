@@ -12,6 +12,14 @@ struct HistoryStrip: View {
     var onWake: (() -> Void)? = nil
     @ObservedObject private var clock = SirenClock.shared
 
+    private var statusTint: Color {
+        if engine.audioStalled { return Color(red: 1.0, green: 0.36, blue: 0.32) }
+        switch engine.view.stateLabel {
+        case "识别中": return Color(red: 0.38, green: 0.85, blue: 0.55)
+        default:       return Color(red: 0.62, green: 0.66, blue: 0.75)
+        }
+    }
+
     /// 去掉屏幕上正在显示的那些，再取最近 60 条；全量在「全部历史」里
     private var ordered: [SubtitleLine] {
         Array(lines.reversed().filter { !exclude.contains($0.id) }.prefix(60))
@@ -22,17 +30,20 @@ struct HistoryStrip: View {
             ZStack {
                 // 中间：识别状态（真正居中在这整行）
                 HStack(spacing: 6) {
-                    if engine.audioStalled {
+                    if engine.view.running {
                         Circle()
-                            .fill(Color(red: 1.0, green: 0.38, blue: 0.32))
-                            .frame(width: 5, height: 5)
+                            .fill(statusTint)
+                            .frame(width: 6, height: 6)
+                        Text(engine.view.stateLabel)
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundColor(statusTint)
                     }
-                    Text(engine.view.running ? engine.view.stateLabel : "")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(engine.audioStalled
-                                         ? Color(red: 1.0, green: 0.42, blue: 0.36)
-                                         : .white.opacity(0.42))
                 }
+                .padding(.horizontal, 11)
+                .padding(.vertical, 4)
+                .background(statusTint.opacity(0.16), in: Capsule())
+                .overlay(Capsule().stroke(statusTint.opacity(0.35), lineWidth: 1))
+                .opacity(engine.view.running ? 1 : 0)
                 .animation(.easeInOut(duration: 0.2), value: engine.view.stateLabel)
                 .allowsHitTesting(false)
 
