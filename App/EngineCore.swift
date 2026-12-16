@@ -772,7 +772,13 @@ final class EngineCore: ObservableObject {
             }
 
             DispatchQueue.main.async {
-                self.view.stateLabel = label
+                // state=3 时区分"安静"与"真断"：低于静音阈值就是环境安静，不是故障
+                if state == 3 {
+                    let gate = RecognitionSettings.silenceDb
+                    self.view.stateLabel = level < gate + 3 ? "安静待机" : "信号丢失"
+                } else {
+                    self.view.stateLabel = label
+                }
                 self.view.packId = activePackId
                 self.view.trackName = title
                 self.view.subtitle = zh
