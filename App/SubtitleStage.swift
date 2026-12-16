@@ -23,9 +23,7 @@ struct SubtitleStage: View {
     @State private var lastAutoID: UUID?
     @State private var lastSnapAt: TimeInterval = 0
     /// 布局兜底：同一个顶行只修一次，避免自激
-    @State private var layoutSnapID: UUID?
     /// 当前应位于顶部的元素（iOS 17 的 scrollPosition 绑定）
-    @State private var topVisibleID: UUID?
 
     private let ticker = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
 
@@ -46,22 +44,21 @@ struct SubtitleStage: View {
                         .onChanged { _ in browsingUntil = Date().addingTimeInterval(returnDelay) }
                 )
                 .onChange(of: lines.last?.id) { id in
-                    guard !isBrowsing, id != lastAutoID else { return }
+                    guard !isBrowsing, id != lastAutoID, let id else { return }
                     lastAutoID = id
-                    snapToTopInstantly(proxy)
+                    snap(to: id, proxy)
                 }
                 .onReceive(ticker) { _ in
-                    guard !isBrowsing, lastAutoID != lines.last?.id, let top = ordered.first else { return }
-                    lastAutoID = lines.last?.id
-                    withAnimation(.easeOut(duration: 0.22)) { proxy.scrollTo(top.id, anchor: .top) }
+                    guard !isBrowsing, let id = lines.last?.id, lastAutoID != id else { return }
+                    lastAutoID = id
+                    withAnimation(.easeOut(duration: 0.22)) { proxy.scrollTo(id, anchor: .top) }
                 }
                 .onAppear {
                     lastAutoID = lines.last?.id
-                    snapToTop(proxy, animated: false)
+                    if let id = lines.last?.id { snap(to: id, proxy) }
                 }
                 .onChange(of: geo.size) { _ in
-                    lastAutoID = lines.last?.id
-                    snapToTopInstantly(proxy)
+                    if let id = lines.last?.id { snap(to: id, proxy) }
                 }
             }
         }
@@ -73,7 +70,7 @@ struct SubtitleStage: View {
     @ViewBuilder
     private var anchoredScroll: some View {
         if #available(iOS 17.0, *) {
-            scrollContent.defaultScrollAnchor(.top)
+            scrollContent
         } else {
             scrollContent
         }
@@ -101,7 +98,6 @@ struct SubtitleStage: View {
                 .padding(.vertical, 4)
                 .scrollTargetLayoutIfAvailable()
         }
-        .scrollPositionIfAvailable(id: $topVisibleID)
     }
 
     private func handleFrames(_ frames: [UUID: CGRect], proxy: ScrollViewProxy, height: CGFloat) {
@@ -110,47 +106,14 @@ struct SubtitleStage: View {
             vis.insert(id)
         }
         onVisibleChange?(vis)
-
-        if !isBrowsing, let top = ordered.first, let rect = frames[top.id],
-           (rect.minY > 12 || rect.minY < -12), layoutSnapID != top.id {
-            layoutSnapID = top.id
-            var t = Transaction()
-            t.animation = nil
-            withTransaction(t) { proxy.scrollTo(top.id, anchor: .top) }
-        }
     }
 
-    /// 新元素插入头部后，SwiftUI 还没算完布局就 scrollTo 会滚到旧位置，
-    /// 导致最新一条反而跑到视口上方。这里延后一帧再滚。
-    /// 插入当帧归位：无动画、不等布局，避免"先跳错再回正"
-    private func snapToTopInstantly(_ proxy: ScrollViewProxy) {
-        guard let top = ordered.first else { return }
-        var t = Transaction()
-        t.animation = nil
-        withTransaction(t) {
-            proxy.scrollTo(top.id, anchor: .top)
-        }
-        // 极少数布局延迟的情况兜一次，仍无动画
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
-            withTransaction(t) { proxy.scrollTo(top.id, anchor: .top) }
-        }
-    }
-
-    private func snapToTop(_ proxy: ScrollViewProxy, animated: Bool) {
-        guard let top = ordered.first else { return }
-        let id = top.id
-        // 竖屏行更高、懒加载更晚，单次 20ms 会落空；分三次重试，后面两次不带动画
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) {
-            if animated {
-                withAnimation(.easeOut(duration: 0.18)) { proxy.scrollTo(id, anchor: .top) }
-            } else {
-                proxy.scrollTo(id, anchor: .top)
-            }
-        }
-        for delay in [0.12, 0.32] {
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-                proxy.scrollTo(id, anchor: .top)
-            }
+    /// 把指定 id 滚到顶部。用调用方给的新行 id，不依赖视图里的旧数组。
+    private func snap(to id: UUID, _ proxy: ScrollViewProxy) {
+        proxy.scrollTo(id, anchor: .top)
+        // 布局可能尚未完成，下一轮 runloop 再对齐一次
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            proxy.scrollTo(id, anchor: .top)
         }
     }
 
