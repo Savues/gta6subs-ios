@@ -162,7 +162,7 @@ final class EngineCore: ObservableObject {
                 self.deadAudioSince = 0
                 self.appendAppLog("回到前台 → 重建采集")
                 self.capture.restart(reason: "回到前台")
-                if let s = self.session { gs_session_reset(s) }
+                if let s = self.session { self.stepQueue.async { gs_session_reset(s) } }
             }
         }
         capture.start()
@@ -329,8 +329,15 @@ final class EngineCore: ObservableObject {
     }
 
     /// 把 C++ 内部状态机与日志行写到 Documents，方便外部排查
+    /// debug_report 与 step 共用同一个 session，必须串行在同一队列上
     private func flushEngineLog() {
         guard let sess = session else { return }
+        stepQueue.async { [weak self] in
+            self?.doFlushLog(sess)
+        }
+    }
+
+    private func doFlushLog(_ sess: UnsafeMutableRawPointer) {
         var buf = [CChar](repeating: 0, count: 32768)
         let n = gs_session_debug_report(sess, &buf, Int32(buf.count))
         guard n > 0 else { return }
@@ -519,7 +526,7 @@ final class EngineCore: ObservableObject {
 
     func applyTuningNow() {
         guard let sess = session else { return }
-        applyTuning(to: sess)
+        stepQueue.async { [weak self] in self?.applyTuning(to: sess) }
         restartTimer()
         view.statusText = "参数已更新：" + RecognitionSettings.summary
     }
@@ -754,7 +761,7 @@ final class EngineCore: ObservableObject {
                     restartStreak += 1
                     let gap = String(format: "%.1f", wall - last)
                     if restartStreak >= 2 {
-                        gs_session_reset(sess)
+                        self.stepQueue.async { gs_session_reset(sess) }
                         restartStreak = 0
                         self.appendAppLog("采集中断 \(gap)s → 重启采集 + 重置引擎（连续第 2 次）")
                     } else {
