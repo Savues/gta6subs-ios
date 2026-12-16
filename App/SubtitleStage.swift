@@ -64,10 +64,8 @@ struct SubtitleStage: View {
                 // 布局驱动归位：最上面那行没贴顶就修正。
                 // 不依赖“插入事件”，也不猜滚动距离，字体多大都准。
                 // 顶行带 4pt 内边距，minY 至少是 4；阈值低于它就会每帧自激
-                let now = Date().timeIntervalSince1970
                 if !isBrowsing, let top = ordered.first, let rect = frames[top.id],
-                   (rect.minY > 12 || rect.minY < -12), now - lastSnapAt > 0.25 {
-                    lastSnapAt = now
+                   (rect.minY > 12 || rect.minY < -12) {
                     var t = Transaction()
                     t.animation = nil
                     withTransaction(t) {

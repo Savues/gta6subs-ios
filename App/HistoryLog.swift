@@ -16,6 +16,8 @@ final class HistoryLog {
     private var dirty = false
 
     private var handle: FileHandle?
+    /// 写盘一律放到后台，主线程只做内存操作
+    private let ioQueue = DispatchQueue(label: "gs.history.io", qos: .utility)
     private var currentDay = ""
     private var timer: DispatchSourceTimer?
 
@@ -183,6 +185,12 @@ final class HistoryLog {
     // MARK: - 文件
 
     private func writeLine(_ json: Data, day: String) {
+        ioQueue.async { [weak self] in
+            self?.writeLineSync(json, day: day)
+        }
+    }
+
+    private func writeLineSync(_ json: Data, day: String) {
         if day != currentDay {
             handle?.closeFile()
             handle = nil

@@ -58,6 +58,8 @@ final class EngineCore: ObservableObject {
     private var timer: Timer?
     private let stepQueue = DispatchQueue(label: "gs.step", qos: .userInitiated)
     private let sessionQueue = DispatchQueue(label: "gs.session", qos: .userInitiated)
+    /// 引擎日志写盘专用队列，避免主线程卡在文件 IO
+    private let logQueue = DispatchQueue(label: "gs.enginelog", qos: .utility)
     private var buildingSession = false
     // 主线程心跳：后台每秒检查，主线程卡住 >2s 就记日志
     private var mainWatchdog: DispatchSourceTimer?
@@ -316,16 +318,8 @@ final class EngineCore: ObservableObject {
     func appendAppLog(_ message: String) {
         let fmt = DateFormatter()
         fmt.dateFormat = "HH:mm:ss"
-        let line = "=== \(fmt.string(from: Date())) ===\n[app] \(message)\n"
-        let url = logFileURL
-        if !FileManager.default.fileExists(atPath: url.path) {
-            FileManager.default.createFile(atPath: url.path, contents: nil)
-        }
-        if let h = try? FileHandle(forWritingTo: url) {
-            try? h.seekToEnd()
-            try? h.write(contentsOf: Data(line.utf8))
-            try? h.close()
-        }
+        // 交给 logQueue，主线程不做文件 IO
+        writeLog("===\(fmt.string(from: Date())) ===\n[app] \(message)\n")
     }
 
     /// 把 C++ 内部状态机与日志行写到 Documents，方便外部排查
@@ -705,6 +699,12 @@ final class EngineCore: ObservableObject {
     }
 
     private func writeLog(_ line: String) {
+        logQueue.async { [weak self] in
+            self?.writeLogSync(line)
+        }
+    }
+
+    private func writeLogSync(_ line: String) {
         let url = logFileURL
         if !FileManager.default.fileExists(atPath: url.path) {
             FileManager.default.createFile(atPath: url.path, contents: nil)
