@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import SwiftUI
 import SQLite3
 import Combine
@@ -135,6 +136,7 @@ final class EngineCore: ObservableObject {
             }
         }
         usingMic = true
+        UIApplication.shared.isIdleTimerDisabled = true
         capture.start()
 
         restartTimer()
@@ -492,6 +494,7 @@ final class EngineCore: ObservableObject {
 
     func stop() {
         usingMic = false
+        UIApplication.shared.isIdleTimerDisabled = false
         timer?.invalidate()
         timer = nil
         engineLogTimer?.invalidate()
@@ -511,6 +514,7 @@ final class EngineCore: ObservableObject {
     /// 用 PS5 串流音频作为识别输入（48 kHz / 立体声），不启用麦克风。
     func startStreamSession() {
         usingMic = false
+        UIApplication.shared.isIdleTimerDisabled = true
         if view.running, session != nil { return }
         stop()
         view = EngineViewState()
