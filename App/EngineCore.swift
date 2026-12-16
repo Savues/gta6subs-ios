@@ -183,6 +183,7 @@ final class EngineCore: ObservableObject {
     // MARK: - 引擎日志落盘
 
     private var engineLogTimer: Timer?
+    private var deadAudioSince: TimeInterval = 0
 
     private var logFileURL: URL {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -207,6 +208,9 @@ final class EngineCore: ObservableObject {
         guard n > 0 else { return }
         let text = buf.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
         guard !text.isEmpty else { return }
+        let ts = DateFormatter()
+        ts.dateFormat = "HH:mm:ss"
+        let stamped = "=== \(ts.string(from: Date())) ===\n" + text
 
         let url = logFileURL
         if let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
@@ -218,7 +222,7 @@ final class EngineCore: ObservableObject {
         }
         if let h = try? FileHandle(forWritingTo: url) {
             try? h.seekToEnd()
-            try? h.write(contentsOf: Data(text.utf8))
+            try? h.write(contentsOf: Data(stamped.utf8))
             try? h.close()
         }
     }
@@ -543,6 +547,23 @@ final class EngineCore: ObservableObject {
     // MARK: - step loop
 
     private func tick() {
+        // 采集看门狗：麦克风被系统打断后会一直吐 -73dBFS，检测到就重建采集
+        if view.running, !streamingActive {
+            let wall = Date().timeIntervalSince1970
+            if view.levelDb < -70 {
+                if deadAudioSince == 0 { deadAudioSince = wall }
+                if wall - deadAudioSince > 25 {
+                    deadAudioSince = 0
+                    capture.stop()
+                    capture.start()
+                    core.reset()
+                    view.statusText = "音频中断，已自动重启采集"
+                }
+            } else {
+                deadAudioSince = 0
+            }
+        }
+
         guard !stepInFlight, let sess = session else { return }
         stepInFlight = true
         let now = Date().timeIntervalSince1970

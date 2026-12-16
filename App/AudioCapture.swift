@@ -4,9 +4,43 @@ final class AudioCapture {
     private let engine = AVAudioEngine()
     private var running = false
 
+    private var observers: [NSObjectProtocol] = []
+
     var onFrames: (([Float], Int) -> Void)?
     var onReady: ((Double, Int) -> Void)?
     var onError: ((String) -> Void)?
+
+    init() {
+        let center = NotificationCenter.default
+        let nc = NotificationCenter.default as NotificationCenter
+        observers.append(center.addObserver(forName: AVAudioSession.interruptionNotification,
+                                            object: nil, queue: .main) { [weak self] note in
+            guard let self,
+                  let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                  AVAudioSession.InterruptionType(rawValue: raw) == .ended else { return }
+            self.restart(reason: "中断结束")
+        })
+        observers.append(nc.addObserver(forName: AVAudioSession.routeChangeNotification,
+                                        object: nil, queue: .main) { [weak self] _ in
+            self?.restart(reason: "音频路由变化")
+        })
+    }
+
+    deinit {
+        observers.forEach { NotificationCenter.default.removeObserver($0) }
+    }
+
+    /// 采集失效时重建引擎（AVAudioSession 被打断后用）
+    func restart(reason: String) {
+        guard running else { return }
+        onError?("音频已恢复（\(reason)）")
+        engine.stop()
+        engine.inputNode.removeTap(onBus: 0)
+        running = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+            self?.startEngine()
+        }
+    }
 
     func start() {
         guard !running else { return }
