@@ -13,6 +13,9 @@ struct SubtitleLine: Identifiable, Equatable {
     var restored: Bool = false
     /// 引擎给出的匹配置信度（0–1），0 表示没有
     var conf: Double = 0
+    /// 匹配票数与稀少度（诊断用）
+    var votes: Int = 0
+    var rarity: Double = 0
 
     var body: String { zh.isEmpty ? src : zh }
 }

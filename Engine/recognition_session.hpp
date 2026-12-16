@@ -41,6 +41,7 @@ struct StepSnapshot {
     double pos_sec = 0.0;     // Current position in track (seconds)
     double confidence = 0.0;
     int votes = 0;
+    double rarity = 0.0;   // 匹配稀少度
     double level_db = -100.0;
     double match_ms = 0.0;
     int revision = 0;

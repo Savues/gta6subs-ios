@@ -186,6 +186,7 @@ void gs_session_step(GSSession session, double now_sec, double* out) {
     out[19] = snap.step_ema_ms;
     out[20] = static_cast<double>(snap.throttle_level);
     out[21] = static_cast<double>(snap.worker_threads);
+    out[28] = snap.rarity;
     out[22] = snap.ctx_active ? 1.0 : 0.0;
     out[23] = static_cast<double>(snap.ctx_slot);
     // 后台域（电台/音乐）：与前景（警频/NPC）同时存在时用于双行字幕

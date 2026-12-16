@@ -257,9 +257,9 @@ final class EngineCore: ObservableObject {
         UserDefaults.standard.object(forKey: "min.confidence") as? Double ?? 0
     }
 
-    private func appendLine(pack: String, track: Int, zh: String, src: String, count: Int, conf: Double = 0) {
+    private func appendLine(pack: String, track: Int, zh: String, src: String, count: Int, conf: Double = 0, votes: Int = 0, rarity: Double = 0) {
         if Self.minConfidence > 0, conf > 0, conf * 100 < Self.minConfidence { return }
-        lines.append(SubtitleLine(pack: pack, track: track, zh: zh, src: src, at: Date(), count: count, conf: conf))
+        lines.append(SubtitleLine(pack: pack, track: track, zh: zh, src: src, at: Date(), count: count, conf: conf, votes: votes, rarity: rarity))
         if lines.count > 200 { lines.removeFirst(lines.count - 200) }
     }
 
@@ -676,7 +676,7 @@ final class EngineCore: ObservableObject {
         let now = Date().timeIntervalSince1970
         stepQueue.async { [weak self] in
             guard let self else { return }
-            var out = [Double](repeating: 0, count: 28)
+            var out = [Double](repeating: 0, count: 29)
             out.withUnsafeMutableBufferPointer { buf in
                 gs_session_step(sess, now, buf.baseAddress)
             }
@@ -684,6 +684,8 @@ final class EngineCore: ObservableObject {
             let track = Int(out[1])
             let pos = out[2]
             let conf = out[3]
+            let votes = Int(out[4])
+            let rarity = out[28]
             let level = out[5]
             let libIndex = Int(out[8])
 
@@ -713,7 +715,7 @@ final class EngineCore: ObservableObject {
                     primaryKey = key
                     if key != self.lastPrimaryKey {
                         self.lastPrimaryKey = key
-                        primaryRepeat = HistoryLog.shared.record(pack: packId, track: track, cue: cue, confidence: conf)
+                        primaryRepeat = HistoryLog.shared.record(pack: packId, track: track, cue: cue, confidence: conf, votes: votes, rarity: rarity)
                         self.lastPrimaryRepeat = primaryRepeat
                     } else {
                         primaryRepeat = self.lastPrimaryRepeat
@@ -741,7 +743,7 @@ final class EngineCore: ObservableObject {
                         let key = "\(pid)|\(bgTrack)|\(Int((cue.start * 10).rounded()))"
                         if key != self.lastSecondaryKey {
                             self.lastSecondaryKey = key
-                            bgRepeat = HistoryLog.shared.record(pack: pid, track: bgTrack, cue: cue, confidence: conf)
+                            bgRepeat = HistoryLog.shared.record(pack: pid, track: bgTrack, cue: cue, confidence: conf, votes: votes, rarity: rarity)
                             self.lastSecondaryRepeat = bgRepeat
                         } else {
                             bgRepeat = self.lastSecondaryRepeat
@@ -759,7 +761,7 @@ final class EngineCore: ObservableObject {
                 self.view.repeatCount = primaryRepeat
                 if let key = primaryKey, key != self.lastLineKey, !zh.isEmpty {
                     self.lastLineKey = key
-                    self.appendLine(pack: activePackId, track: track, zh: zh, src: src, count: primaryRepeat, conf: conf)
+                    self.appendLine(pack: activePackId, track: track, zh: zh, src: src, count: primaryRepeat, conf: conf, votes: votes, rarity: rarity)
                 }
                 self.view.secondaryPackId = bgPackId
                 self.view.secondaryTrackName = bgTitle

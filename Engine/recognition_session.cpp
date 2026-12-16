@@ -840,6 +840,7 @@ StepSnapshot RecognitionSession::step(double now_sec) {
     snap.pos_sec = active.pos;
     snap.confidence = active.match.confidence;
     snap.votes = static_cast<int>(active.match.matched_hashes);
+    snap.rarity = active.match.rarity_score;
     snap.level_db = raw_db;
     snap.match_ms = elapsed_ms;
     snap.revision = active.revision;
