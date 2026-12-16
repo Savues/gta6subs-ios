@@ -71,14 +71,19 @@ struct SubtitleStage: View {
                 snapToTop(proxy, animated: true)
             }
             .onReceive(ticker) { _ in
-                guard !isBrowsing, lastAutoID != lines.last?.id else { return }
+                // 不再依赖 id 是否变化：布局慢时早期重试可能全落空，这里兜底
+                guard !isBrowsing, let top = ordered.first else { return }
                 lastAutoID = lines.last?.id
-                snapToTop(proxy, animated: true)
+                proxy.scrollTo(top.id, anchor: .top)
             }
             .onAppear {
                 lastAutoID = lines.last?.id
                 snapToTop(proxy, animated: false)
             }
+            .onChange(of: curZh) { _ in snapToTop(proxy, animated: false) }
+            .onChange(of: oldZh) { _ in snapToTop(proxy, animated: false) }
+            .onChange(of: curEn) { _ in snapToTop(proxy, animated: false) }
+            .onChange(of: oldEn) { _ in snapToTop(proxy, animated: false) }
             .onChange(of: geo.size) { _ in
                 // 竖屏/横屏切换后布局重建，重新贴顶
                 lastAutoID = lines.last?.id
