@@ -24,6 +24,8 @@ struct SubtitleStage: View {
     @State private var lastSnapAt: TimeInterval = 0
     /// 布局兜底：同一个顶行只修一次，避免自激
     @State private var layoutSnapID: UUID?
+    /// 当前应位于顶部的元素（iOS 17 的 scrollPosition 绑定）
+    @State private var topVisibleID: UUID?
 
     private let ticker = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
 
@@ -97,7 +99,9 @@ struct SubtitleStage: View {
                     }
                 }
                 .padding(.vertical, 4)
+                .scrollTargetLayoutIfAvailable()
         }
+        .scrollPositionIfAvailable(id: $topVisibleID)
     }
 
     private func handleFrames(_ frames: [UUID: CGRect], proxy: ScrollViewProxy, height: CGFloat) {
