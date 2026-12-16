@@ -134,6 +134,7 @@ final class EngineCore: ObservableObject {
                 self?.view.statusText = message
             }
         }
+        usingMic = true
         capture.start()
 
         restartTimer()
@@ -184,6 +185,8 @@ final class EngineCore: ObservableObject {
 
     private var engineLogTimer: Timer?
     private var deadAudioSince: TimeInterval = 0
+    /// 当前是否为麦克风采集模式（串流模式不走看门狗）
+    private var usingMic = false
 
     private var logFileURL: URL {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -488,6 +491,7 @@ final class EngineCore: ObservableObject {
     }
 
     func stop() {
+        usingMic = false
         timer?.invalidate()
         timer = nil
         engineLogTimer?.invalidate()
@@ -506,6 +510,7 @@ final class EngineCore: ObservableObject {
 
     /// 用 PS5 串流音频作为识别输入（48 kHz / 立体声），不启用麦克风。
     func startStreamSession() {
+        usingMic = false
         if view.running, session != nil { return }
         stop()
         view = EngineViewState()
@@ -548,7 +553,7 @@ final class EngineCore: ObservableObject {
 
     private func tick() {
         // 采集看门狗：麦克风被系统打断后会一直吐 -73dBFS，检测到就重建采集
-        if view.running, !streamingActive {
+        if view.running, usingMic, let sess {
             let wall = Date().timeIntervalSince1970
             if view.levelDb < -70 {
                 if deadAudioSince == 0 { deadAudioSince = wall }
@@ -556,7 +561,7 @@ final class EngineCore: ObservableObject {
                     deadAudioSince = 0
                     capture.stop()
                     capture.start()
-                    core.reset()
+                    gs_session_reset(sess)
                     view.statusText = "音频中断，已自动重启采集"
                 }
             } else {
