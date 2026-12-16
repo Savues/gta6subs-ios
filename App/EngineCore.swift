@@ -270,6 +270,9 @@ final class EngineCore: ObservableObject {
     private var engineLogTimer: Timer?
     private var deadAudioSince: TimeInterval = 0
     private var lastLossLogAt: TimeInterval = 0
+    private var lostSince: TimeInterval = 0
+    /// 只有持续丢失超过 2.5 秒才弹横幅；段与段之间的短暂掉锁是正常的
+    @Published var showLossBanner = false
     private var activeObserver: NSObjectProtocol?
     /// 当前是否为麦克风采集模式（串流模式不走看门狗）
     private var usingMic = false
@@ -779,8 +782,16 @@ final class EngineCore: ObservableObject {
                     let gate = RecognitionSettings.silenceDb
                     let quiet = level < gate + 3
                     self.view.stateLabel = quiet ? "安静待机" : "信号丢失"
+                    let nowTs = Date().timeIntervalSince1970
                     if !quiet {
-                        let now = Date().timeIntervalSince1970
+                        if self.lostSince == 0 { self.lostSince = nowTs }
+                        self.showLossBanner = nowTs - self.lostSince > 2.5
+                    } else {
+                        self.lostSince = 0
+                        self.showLossBanner = false
+                    }
+                    if !quiet {
+                        let now = nowTs
                         if now - self.lastLossLogAt > 10 {
                             self.lastLossLogAt = now
                             let buf = self.capture.lastBufferAt
@@ -790,6 +801,8 @@ final class EngineCore: ObservableObject {
                     }
                 } else {
                     self.view.stateLabel = label
+                    self.lostSince = 0
+                    self.showLossBanner = false
                 }
                 self.view.packId = activePackId
                 self.view.trackName = title

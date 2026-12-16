@@ -75,7 +75,7 @@ struct ContentView: View {
             }
         }
         .overlay(alignment: .top) {
-            if engine.view.running, !engine.demoMode, engine.view.stateLabel == "信号丢失" {
+            if engine.view.running, !engine.demoMode, engine.showLossBanner {
                 HStack(spacing: 7) {
                     Circle()
                         .fill(Color(red: 1.0, green: 0.27, blue: 0.23))
