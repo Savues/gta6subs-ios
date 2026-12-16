@@ -27,13 +27,14 @@ struct SubtitleStage: View {
     private let ticker = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
 
     private var isBrowsing: Bool { browsingUntil > Date() }
-    private var ordered: [SubtitleLine] { lines.reversed() }
+    /// 只渲染最近 60 条（数据层保留 200），保证布局同步完成
+    private var ordered: [SubtitleLine] { Array(lines.reversed().prefix(60)) }
 
     var body: some View {
         GeometryReader { geo in
         ScrollViewReader { proxy in
             ScrollView(.vertical, showsIndicators: false) {
-                LazyVStack(alignment: .leading, spacing: isFullScreen ? 10 : 7) {
+                VStack(alignment: .leading, spacing: isFullScreen ? 10 : 7) {
                     ForEach(Array(ordered.enumerated()), id: \.element.id) { idx, line in
                         if line.restored, idx > 0, !ordered[idx - 1].restored {
                             divider
@@ -68,13 +69,15 @@ struct SubtitleStage: View {
             .onChange(of: lines.last?.id) { id in
                 guard !isBrowsing, id != lastAutoID else { return }
                 lastAutoID = id
-                snapToTop(proxy, animated: true)
+                snapToTopInstantly(proxy)
             }
             .onReceive(ticker) { _ in
-                // 不再依赖 id 是否变化：布局慢时早期重试可能全落空，这里兜底
-                guard !isBrowsing, let top = ordered.first else { return }
+                // 只处理"浏览结束回到最新"，不做常规强拉
+                guard !isBrowsing, lastAutoID != lines.last?.id, let top = ordered.first else { return }
                 lastAutoID = lines.last?.id
-                proxy.scrollTo(top.id, anchor: .top)
+                withAnimation(.easeOut(duration: 0.22)) {
+                    proxy.scrollTo(top.id, anchor: .top)
+                }
             }
             .onAppear {
                 lastAutoID = lines.last?.id
@@ -95,6 +98,20 @@ struct SubtitleStage: View {
 
     /// 新元素插入头部后，SwiftUI 还没算完布局就 scrollTo 会滚到旧位置，
     /// 导致最新一条反而跑到视口上方。这里延后一帧再滚。
+    /// 插入当帧归位：无动画、不等布局，避免"先跳错再回正"
+    private func snapToTopInstantly(_ proxy: ScrollViewProxy) {
+        guard let top = ordered.first else { return }
+        var t = Transaction()
+        t.animation = nil
+        withTransaction(t) {
+            proxy.scrollTo(top.id, anchor: .top)
+        }
+        // 极少数布局延迟的情况兜一次，仍无动画
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+            withTransaction(t) { proxy.scrollTo(top.id, anchor: .top) }
+        }
+    }
+
     private func snapToTop(_ proxy: ScrollViewProxy, animated: Bool) {
         guard let top = ordered.first else { return }
         let id = top.id
