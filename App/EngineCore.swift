@@ -518,6 +518,16 @@ final class EngineCore: ObservableObject {
         return min(max(v, 3), 14)
     }
 
+    /// 切换警频库后需要重建会话（重新挂载/摘除）
+    func applyPoliceLibChange() {
+        guard view.running else { return }
+        appendAppLog("警频库开关变更 → 重建会话")
+        stop()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+            self?.start()
+        }
+    }
+
     func applyPoliceVotesNow() {
         guard let sess = session else { return }
         gs_session_set_police_min_votes(sess, Int32(Self.policeMinVotes))
@@ -604,7 +614,8 @@ final class EngineCore: ObservableObject {
         gs_session_set_police_min_votes(sess, Int32(Self.policeMinVotes))
 
         var policeNote = "未挂载警频"
-        if let pp = policePack {
+        let policeOn = (UserDefaults.standard.object(forKey: "police.lib.enabled") as? Bool) ?? true
+        if let pp = policePack, policeOn {
             var err = [CChar](repeating: 0, count: 512)
             let ok = pp.fpIndex.path.withCString { fp in
                 pp.dir.path.withCString { dir in

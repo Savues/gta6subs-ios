@@ -15,6 +15,7 @@ struct SettingsSheet: View {
     @AppStorage("font.old.en") private var oldEn: Double = 0.40
     @AppStorage("police.minVotes") private var policeVotes: Int = 5
     @AppStorage("min.confidence") private var minConfidence: Double = 0
+    @AppStorage("police.lib.enabled") private var policeLibEnabled = true
     @AppStorage("returnDelay") private var returnDelay: Double = 3.0
 
     @AppStorage("bg.mode") private var bgMode: Int = 2
@@ -166,6 +167,14 @@ struct SettingsSheet: View {
                 RecognitionSettings.silenceDb = silenceDb
                 engine.applyTuningNow()
             }
+
+            Toggle(isOn: Binding(get: { policeLibEnabled },
+                                 set: { policeLibEnabled = $0; engine.applyPoliceLibChange() })) {
+                Text("启用警频库（关闭后不加载 1.1M 轨，用于排查卡顿）")
+                    .font(.system(size: 12))
+                    .foregroundColor(.white.opacity(0.7))
+            }
+            .tint(accent)
 
             HStack(spacing: 10) {
                 Button {
