@@ -137,6 +137,17 @@ final class EngineCore: ObservableObject {
         }
         usingMic = true
         UIApplication.shared.isIdleTimerDisabled = true
+        // 从后台/锁屏回来时，音频会话通常已经失效，立即重建而不是等 25 秒
+        if activeObserver == nil {
+            activeObserver = NotificationCenter.default.addObserver(
+                forName: UIApplication.didBecomeActiveNotification,
+                object: nil, queue: .main) { [weak self] _ in
+                guard let self, self.usingMic, self.view.running else { return }
+                self.deadAudioSince = 0
+                self.capture.restart(reason: "回到前台")
+                if let s = self.session { gs_session_reset(s) }
+            }
+        }
         capture.start()
 
         restartTimer()
@@ -187,6 +198,7 @@ final class EngineCore: ObservableObject {
 
     private var engineLogTimer: Timer?
     private var deadAudioSince: TimeInterval = 0
+    private var activeObserver: NSObjectProtocol?
     /// 当前是否为麦克风采集模式（串流模式不走看门狗）
     private var usingMic = false
 
@@ -494,6 +506,10 @@ final class EngineCore: ObservableObject {
 
     func stop() {
         usingMic = false
+        if let o = activeObserver {
+            NotificationCenter.default.removeObserver(o)
+            activeObserver = nil
+        }
         UIApplication.shared.isIdleTimerDisabled = false
         timer?.invalidate()
         timer = nil
