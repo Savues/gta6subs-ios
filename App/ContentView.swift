@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct ContentView: View {
     @EnvironmentObject private var store: PackStore
@@ -44,7 +45,7 @@ struct ContentView: View {
                                       onVisibleChange: { ids in
                                           if ids != visibleIDs { visibleIDs = ids }
                                       })
-                            .padding(.horizontal, 14)
+                            .padding(.horizontal, horizontalInset(geo))
                     }
                 }
                 // GeometryReader 的尺寸已扣掉安全区（874 = 778 + 62 + 34），
@@ -68,7 +69,10 @@ struct ContentView: View {
                     .sheet(isPresented: $showAllHistory) { HistoryBrowserView() }
             }
             .onAppear {
-                engine.appendAppLog("布局 尺寸=\(Int(geo.size.width))x\(Int(geo.size.height)) safeTop=\(Int(geo.safeAreaInsets.top)) safeBottom=\(Int(geo.safeAreaInsets.bottom))")
+                engine.appendAppLog("布局 尺寸=\(Int(geo.size.width))x\(Int(geo.size.height)) safeTop=\(Int(geo.safeAreaInsets.top)) safeBottom=\(Int(geo.safeAreaInsets.bottom)) L=\(Int(geo.safeAreaInsets.leading)) R=\(Int(geo.safeAreaInsets.trailing))")
+            }
+            .onChange(of: geo.size) { _ in
+                engine.appendAppLog("旋转 尺寸=\(Int(geo.size.width))x\(Int(geo.size.height)) L=\(Int(geo.safeAreaInsets.leading)) R=\(Int(geo.safeAreaInsets.trailing))")
             }
             // 顶栏由底部历史条的标题唤出，画面里不再有点击区域
             .onReceive(chromeTicker) { _ in
@@ -145,6 +149,16 @@ struct ContentView: View {
     }
 
     // MARK: - 悬浮 chrome
+
+    /// 横屏时灵动岛/圆角占两侧；若几何宽度接近整屏，说明这些区域没被扣掉
+    private func horizontalInset(_ geo: GeometryProxy) -> CGFloat {
+        let screenW = UIScreen.main.bounds.width
+        let side = max(geo.safeAreaInsets.leading, geo.safeAreaInsets.trailing)
+        if geo.size.width >= screenW - 1, side > 0 {
+            return side + 10
+        }
+        return 14
+    }
 
     @ViewBuilder
     private func chromeBar(safeTop: CGFloat) -> some View {
