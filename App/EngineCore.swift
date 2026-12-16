@@ -252,7 +252,13 @@ final class EngineCore: ObservableObject {
         if !old.isEmpty { lines = old }
     }
 
+    /// 低于该置信度（%）的字幕不显示、不记录；0 表示不过滤
+    static var minConfidence: Double {
+        UserDefaults.standard.object(forKey: "min.confidence") as? Double ?? 0
+    }
+
     private func appendLine(pack: String, track: Int, zh: String, src: String, count: Int, conf: Double = 0) {
+        if Self.minConfidence > 0, conf > 0, conf * 100 < Self.minConfidence { return }
         lines.append(SubtitleLine(pack: pack, track: track, zh: zh, src: src, at: Date(), count: count, conf: conf))
         if lines.count > 200 { lines.removeFirst(lines.count - 200) }
     }
@@ -707,7 +713,7 @@ final class EngineCore: ObservableObject {
                     primaryKey = key
                     if key != self.lastPrimaryKey {
                         self.lastPrimaryKey = key
-                        primaryRepeat = HistoryLog.shared.record(pack: packId, track: track, cue: cue)
+                        primaryRepeat = HistoryLog.shared.record(pack: packId, track: track, cue: cue, confidence: conf)
                         self.lastPrimaryRepeat = primaryRepeat
                     } else {
                         primaryRepeat = self.lastPrimaryRepeat
@@ -735,7 +741,7 @@ final class EngineCore: ObservableObject {
                         let key = "\(pid)|\(bgTrack)|\(Int((cue.start * 10).rounded()))"
                         if key != self.lastSecondaryKey {
                             self.lastSecondaryKey = key
-                            bgRepeat = HistoryLog.shared.record(pack: pid, track: bgTrack, cue: cue)
+                            bgRepeat = HistoryLog.shared.record(pack: pid, track: bgTrack, cue: cue, confidence: conf)
                             self.lastSecondaryRepeat = bgRepeat
                         } else {
                             bgRepeat = self.lastSecondaryRepeat

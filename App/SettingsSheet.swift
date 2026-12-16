@@ -14,6 +14,7 @@ struct SettingsSheet: View {
     @AppStorage("font.old.zh") private var oldZh: Double = 0.72
     @AppStorage("font.old.en") private var oldEn: Double = 0.40
     @AppStorage("police.minVotes") private var policeVotes: Int = 5
+    @AppStorage("min.confidence") private var minConfidence: Double = 0
     @AppStorage("returnDelay") private var returnDelay: Double = 3.0
 
     @AppStorage("bg.mode") private var bgMode: Int = 2
@@ -182,6 +183,21 @@ struct SettingsSheet: View {
                         .foregroundColor(.white.opacity(0.35))
                         .fixedSize(horizontal: false, vertical: true)
                 }
+            }
+
+            VStack(spacing: 2) {
+                HStack {
+                    Text("最低置信度").font(.system(size: 12)).foregroundColor(.white.opacity(0.6))
+                    Spacer()
+                    Text(minConfidence <= 0 ? "不过滤" : String(format: "%.0f%%", minConfidence))
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundColor(.white.opacity(0.5))
+                }
+                Slider(value: $minConfidence, in: 0...80, step: 5)
+                    .tint(accent)
+                Text("低于该值的字幕不显示、不记录。0 表示全部保留。")
+                    .font(.system(size: 10))
+                    .foregroundColor(.white.opacity(0.28))
             }
 
             VStack(spacing: 2) {

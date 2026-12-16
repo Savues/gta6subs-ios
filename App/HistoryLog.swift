@@ -57,7 +57,7 @@ final class HistoryLog {
 
     /// 记录一次显示，返回该句累计出现次数（含本次）。
     @discardableResult
-    func record(pack: String, track: Int, cue: SubtitleCue) -> Int {
+    func record(pack: String, track: Int, cue: SubtitleCue, confidence: Double = 0) -> Int {
         let body = cue.zh.isEmpty ? cue.src : cue.zh
         guard enabled, !body.isEmpty else { return 0 }
 
@@ -88,6 +88,7 @@ final class HistoryLog {
             "zh": cue.zh,
             "src": cue.src,
             "n": n,
+            "conf": confidence,
         ]
         obj["key"] = k
 
