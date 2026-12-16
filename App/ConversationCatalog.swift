@@ -6,15 +6,40 @@ final class ConversationCatalog {
     static let shared = ConversationCatalog()
 
     private var loaded = false
+    private var loading = false
+    private let loadQueue = DispatchQueue(label: "gs.catalog", qos: .utility)
     private var topicNames: [String] = []
     /// acoustic_track_n → topic 下标（-1 表示无话题）
     private var trackTopic: [Int: Int] = [:]
 
     private init() {}
 
-    /// 给界面用的短名，取不到就返回 nil
+    /// 给界面用的短名。文件在后台加载，未就绪时先返回 nil（主线程绝不等 IO）
     func shortTopic(track: Int) -> String? {
-        loadIfNeeded()
+        if !loaded {
+            startLoading()
+            return nil
+        }
+        return topic(track: track)
+    }
+
+    /// 启动时预热，避免第一条字幕时主线程读 1.9MB 文件
+    func preload() {
+        startLoading()
+    }
+
+    private func startLoading() {
+        guard !loaded, !loading else { return }
+        loading = true
+        loadQueue.async { [weak self] in
+            guard let self else { return }
+            self.loadIfNeeded()
+            self.loaded = true
+            self.loading = false
+        }
+    }
+
+    private func topic(track: Int) -> String? {
         guard let idx = trackTopic[track], idx >= 0, idx < topicNames.count else { return nil }
         return Self.shortName(topicNames[idx])
     }

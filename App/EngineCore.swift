@@ -156,6 +156,7 @@ final class EngineCore: ObservableObject {
                 if !message.hasPrefix("采集已启动") { self.view.statusText = message }
             }
         }
+        ConversationCatalog.shared.preload()
         usingMic = true
         mainTickAt = Date().timeIntervalSince1970
         startMainWatchdog()
