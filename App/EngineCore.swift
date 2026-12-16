@@ -174,6 +174,69 @@ final class EngineCore: ObservableObject {
         subtitles.groupLabel(packId: pack, track: track)
     }
 
+    // MARK: - 自动校准
+
+    @Published var calibrating = false
+    @Published var calibrateNote = ""
+    private var calibSamples: [Double] = []
+    private var calibTimer: Timer?
+    private var calibStart: TimeInterval = 0
+    private var calibSeconds: Double = 8
+
+    /// 采 8 秒环境声，推噪声底与人声响度，反推静音阈值和增益
+    func startCalibration(seconds: Double = 8) {
+        guard view.running else { calibrateNote = "请先开始监听再校准"; return }
+        calibSamples.removeAll()
+        calibSeconds = seconds
+        calibStart = Date().timeIntervalSince1970
+        calibrating = true
+        calibrateNote = "校准中…请让游戏声音正常播放（可说话）"
+        calibTimer?.invalidate()
+        calibTimer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            self.calibSamples.append(self.view.levelDb)
+            let elapsed = Date().timeIntervalSince1970 - self.calibStart
+            if elapsed >= self.calibSeconds {
+                self.finishCalibration()
+            } else {
+                self.calibrateNote = String(format: "校准中… %.0f / %.0f 秒", elapsed, self.calibSeconds)
+            }
+        }
+    }
+
+    private func finishCalibration() {
+        calibTimer?.invalidate()
+        calibTimer = nil
+        calibrating = false
+
+        let sorted = calibSamples.sorted()
+        guard sorted.count >= 15 else { calibrateNote = "采样不足，请重试"; return }
+
+        let noise = sorted[Int(Double(sorted.count) * 0.20)]
+        let speech = sorted[Int(Double(sorted.count) * 0.90)]
+        let spread = speech - noise
+
+        // 静音阈值：噪声底 + 6dB（最低 -90，最高 -50）
+        let newSilence = min(-50.0, max(-90.0, (noise + 6).rounded()))
+        // 增益：人声低于 -30dB 时按差值放大，最多到 6.0
+        let oldGain = RecognitionSettings.micGain
+        var newGain = oldGain
+        if speech < -33 {
+            newGain = min(6.0, max(0.5, oldGain * pow(10, (-30 - speech) / 20)))
+        }
+        if spread < 8 {
+            calibrateNote = String(format: "环境太吵或声音太小（噪声 %.0f，人声 %.0f），结果可能不稳", noise, speech)
+        }
+
+        RecognitionSettings.silenceDb = newSilence
+        RecognitionSettings.micGain = (newGain * 10).rounded() / 10
+        applyTuningNow()
+
+        let base = String(format: "噪声 %.0f / 人声 %.0f dB → 阈值 %.0f dB、增益 %.1f",
+                          noise, speech, newSilence, newGain)
+        calibrateNote = calibrateNote.isEmpty ? "完成：" + base : base + "（" + calibrateNote + "）"
+    }
+
     /// 这一段里玩家实际听到过哪些句子
     func heardStarts(pack: String, track: Int) -> Set<Double> {
         HistoryLog.shared.heardStarts(pack: pack, track: track)

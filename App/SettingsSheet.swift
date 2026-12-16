@@ -51,6 +51,11 @@ struct SettingsSheet: View {
             }
         }
         .preferredColorScheme(.dark)
+        .onAppear {
+            micGain = RecognitionSettings.micGain
+            silenceDb = RecognitionSettings.silenceDb
+            presetIndex = RecognitionSettings.presetIndex
+        }
     }
 
     // MARK: - 控制
@@ -159,6 +164,24 @@ struct SettingsSheet: View {
             slider("静音阈值", value: $silenceDb, range: -90 ... -40, step: 1, suffix: "dB") {
                 RecognitionSettings.silenceDb = silenceDb
                 engine.applyTuningNow()
+            }
+
+            HStack(spacing: 10) {
+                Button {
+                    engine.startCalibration()
+                } label: {
+                    Label(engine.calibrating ? "校准中…" : "自动校准（8 秒）",
+                          systemImage: "waveform.badge.magnifyingglass")
+                }
+                .buttonStyle(GlassButtonStyle(tint: accent.opacity(0.28)))
+                .disabled(engine.calibrating)
+
+                if !engine.calibrateNote.isEmpty {
+                    Text(engine.calibrateNote)
+                        .font(.system(size: 10))
+                        .foregroundColor(.white.opacity(0.35))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
 
             VStack(spacing: 2) {
