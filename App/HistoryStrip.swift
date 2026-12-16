@@ -19,50 +19,58 @@ struct HistoryStrip: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                // 点标题任意位置：唤出顶栏菜单
-                Button {
-                    onWake?()
-                } label: {
-                    HStack(spacing: 6) {
-                        Text("历史")
-                            .font(.system(size: 10, weight: .semibold))
-                            .kerning(0.8)
-                            .foregroundColor(.white.opacity(0.34))
-                        Text("\(lines.count)")
-                            .font(.system(size: 10, design: .monospaced))
-                            .foregroundColor(.white.opacity(0.22))
+            ZStack {
+                // 中间：识别状态（真正居中在这整行）
+                HStack(spacing: 6) {
+                    if engine.audioStalled {
+                        Circle()
+                            .fill(Color(red: 1.0, green: 0.38, blue: 0.32))
+                            .frame(width: 5, height: 5)
                     }
-                    .padding(.leading, 18)
-                    .frame(height: 26)
-                    .contentShape(Rectangle())
+                    Text(engine.view.running ? engine.view.stateLabel : "")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(engine.audioStalled
+                                         ? Color(red: 1.0, green: 0.42, blue: 0.36)
+                                         : .white.opacity(0.42))
                 }
-                .buttonStyle(.plain)
+                .animation(.easeInOut(duration: 0.2), value: engine.view.stateLabel)
+                .allowsHitTesting(false)
 
-                // 中间：识别状态（等待对话 / 识别中 / 音频中断）
-                Text(engine.view.running ? engine.view.stateLabel : "")
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundColor(engine.audioStalled
-                                     ? Color(red: 1.0, green: 0.38, blue: 0.32)
-                                     : .white.opacity(0.26))
-                    .frame(maxWidth: .infinity)
-                    .contentShape(Rectangle())
-                    .onTapGesture { onWake?() }
-                    .animation(.easeInOut(duration: 0.2), value: engine.view.stateLabel)
-
-                // 右侧箭头：展开 / 收起
-                Button {
-                    withAnimation(.easeInOut(duration: 0.22)) { expanded.toggle() }
-                } label: {
-                    Image(systemName: expanded ? "chevron.down" : "chevron.up")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(.white.opacity(0.35))
-                        .frame(width: 44, height: 26)
+                HStack(spacing: 0) {
+                    Button {
+                        onWake?()
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text("历史")
+                                .font(.system(size: 10, weight: .semibold))
+                                .kerning(0.8)
+                                .foregroundColor(.white.opacity(0.34))
+                            Text("\(lines.count)")
+                                .font(.system(size: 10, design: .monospaced))
+                                .foregroundColor(.white.opacity(0.22))
+                        }
+                        .padding(.leading, 18)
+                        .frame(height: 26)
                         .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+
+                    Spacer(minLength: 0)
+
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.22)) { expanded.toggle() }
+                    } label: {
+                        Image(systemName: expanded ? "chevron.down" : "chevron.up")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundColor(.white.opacity(0.35))
+                            .frame(width: 44, height: 26)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.trailing, 8)
                 }
-                .buttonStyle(.plain)
-                .padding(.trailing, 8)
             }
+            .frame(height: 26)
 
             if expanded {
                 ScrollView(.vertical, showsIndicators: false) {

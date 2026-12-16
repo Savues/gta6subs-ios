@@ -125,13 +125,20 @@ struct ContentView: View {
     }
 
     private func openConversation(_ line: SubtitleLine) {
-        guard let c = engine.conversation(pack: line.pack, track: line.track) else { return }
-        conversation = ConversationPayload(pack: line.pack,
-                                           track: line.track,
-                                           title: c.title,
-                                           cues: c.cues,
-                                           highlight: line.zh,
-                                           heard: engine.heardStarts(pack: line.pack, track: line.track))
+        // 查库（尤其警频 233 MB）必须离开主线程，否则点一下就卡住
+        let pack = line.pack, track = line.track, zh = line.zh
+        DispatchQueue.global(qos: .userInitiated).async {
+            guard let c = engine.conversation(pack: pack, track: track) else { return }
+            let heard = engine.heardStarts(pack: pack, track: track)
+            DispatchQueue.main.async {
+                conversation = ConversationPayload(pack: pack,
+                                                   track: track,
+                                                   title: c.title,
+                                                   cues: c.cues,
+                                                   highlight: zh,
+                                                   heard: heard)
+            }
+        }
     }
 
     // MARK: - 悬浮 chrome
