@@ -47,8 +47,9 @@ struct ContentView: View {
                             .padding(.horizontal, 14)
                     }
                 }
-                // 内容避让 = 安全区 + 胶囊高度；chrome 淡出后只留安全区
-                .padding(.top, geo.safeAreaInsets.top + (chromeVisible ? 48 : 6))
+                // GeometryReader 的尺寸已扣掉安全区（874 = 778 + 62 + 34），
+                // 这里不能再加 safeAreaInsets.top，否则顶部会多出一条空白带
+                .padding(.top, chromeVisible ? 44 : 6)
                 .padding(.bottom, stripHeight)
                 .animation(.easeInOut(duration: 0.34), value: chromeVisible)
 
@@ -63,8 +64,11 @@ struct ContentView: View {
                     ConversationView(payload: payload)
                 }
 
-                chromeBar(safeTop: geo.safeAreaInsets.top)
+                chromeBar(safeTop: 0)
                     .sheet(isPresented: $showAllHistory) { HistoryBrowserView() }
+            }
+            .onAppear {
+                engine.appendAppLog("布局 尺寸=\(Int(geo.size.width))x\(Int(geo.size.height)) safeTop=\(Int(geo.safeAreaInsets.top)) safeBottom=\(Int(geo.safeAreaInsets.bottom))")
             }
             // 顶栏由底部历史条的标题唤出，画面里不再有点击区域
             .onReceive(chromeTicker) { _ in
