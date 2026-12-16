@@ -144,6 +144,7 @@ final class EngineCore: ObservableObject {
                 object: nil, queue: .main) { [weak self] _ in
                 guard let self, self.usingMic, self.view.running else { return }
                 self.deadAudioSince = 0
+                self.appendAppLog("回到前台 → 重建采集")
                 self.capture.restart(reason: "回到前台")
                 if let s = self.session { gs_session_reset(s) }
             }
@@ -284,6 +285,22 @@ final class EngineCore: ObservableObject {
             self?.flushEngineLog()
         }
         flushEngineLog()
+    }
+
+    /// 写一条 App 侧事件到同一个日志文件（与引擎诊断交错，便于对齐时间）
+    func appendAppLog(_ message: String) {
+        let fmt = DateFormatter()
+        fmt.dateFormat = "HH:mm:ss"
+        let line = "=== \(fmt.string(from: Date())) ===\n[app] \(message)\n"
+        let url = logFileURL
+        if !FileManager.default.fileExists(atPath: url.path) {
+            FileManager.default.createFile(atPath: url.path, contents: nil)
+        }
+        if let h = try? FileHandle(forWritingTo: url) {
+            try? h.seekToEnd()
+            try? h.write(contentsOf: Data(line.utf8))
+            try? h.close()
+        }
     }
 
     /// 把 C++ 内部状态机与日志行写到 Documents，方便外部排查
@@ -655,15 +672,17 @@ final class EngineCore: ObservableObject {
             let wall = Date().timeIntervalSince1970
             let last = capture.lastBufferAt
             // 采集层还在，但已经连续 5 秒没送来任何音频帧 → 判定中断
-            if last > 0, wall - last > 5 {
+            if last > 0, wall - last > 2.5 {
                 if deadAudioSince == 0 {
                     deadAudioSince = wall
-                } else if wall - deadAudioSince > 1 {
+                } else if wall - deadAudioSince > 0.4 {
                     deadAudioSince = 0
                     capture.resetBufferClock()
                     capture.stop()
                     capture.start()
                     gs_session_reset(sess)
+                    let gap = String(format: "%.1f", wall - last)
+                    self.appendAppLog("采集中断 \(gap)s 无音频帧 → 重启采集并重置引擎")
                     view.statusText = "音频中断，已自动重启采集"
                 }
             } else {
