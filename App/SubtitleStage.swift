@@ -10,6 +10,8 @@ struct SubtitleStage: View {
     var onSelectLine: ((SubtitleLine) -> Void)? = nil
     /// 报告"当前真正可见"的行 id（按帧相交计算）
     var onVisibleChange: ((Set<UUID>) -> Void)? = nil
+    /// 上滑 → 打开完整历史
+    var onBrowse: (() -> Void)? = nil
 
     @AppStorage("font.cur.zh") private var curZh: Double = 1.0
     @AppStorage("font.cur.en") private var curEn: Double = 0.52
@@ -20,14 +22,7 @@ struct SubtitleStage: View {
 
     @State private var browsingUntil: Date = .distantPast
     @ObservedObject private var clock = SirenClock.shared
-    @State private var lastAutoID: UUID?
-    @State private var lastSnapAt: TimeInterval = 0
-    /// 布局兜底：同一个顶行只修一次，避免自激
-    @State private var layoutSnapID: UUID?
-    /// 当前应位于顶部的元素（iOS 17 的 scrollPosition 绑定）
-    @State private var topVisibleID: UUID?
 
-    private let ticker = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
 
     private var isBrowsing: Bool { browsingUntil > Date() }
     /// 只渲染最近 60 条（数据层保留 200），保证布局同步完成
@@ -35,124 +30,48 @@ struct SubtitleStage: View {
 
     var body: some View {
         GeometryReader { geo in
-        ScrollViewReader { proxy in
-            anchoredScroll
-                .coordinateSpace(name: "stageSpace")
-                .onPreferenceChange(RowFrameKey.self) { frames in
-                    handleFrames(frames, proxy: proxy, height: geo.size.height)
-                }
-                .simultaneousGesture(
-                    DragGesture(minimumDistance: 4)
-                        .onChanged { _ in browsingUntil = Date().addingTimeInterval(returnDelay) }
-                )
-                .onChange(of: lines.last?.id) { id in
-                    guard !isBrowsing, id != lastAutoID else { return }
-                    lastAutoID = id
-                    snapToTopInstantly(proxy)
-                }
-                .onReceive(ticker) { _ in
-                    guard !isBrowsing, lastAutoID != lines.last?.id, let top = ordered.first else { return }
-                    lastAutoID = lines.last?.id
-                    withAnimation(.easeOut(duration: 0.22)) { proxy.scrollTo(top.id, anchor: .top) }
-                }
-                .onAppear {
-                    lastAutoID = lines.last?.id
-                    snapToTop(proxy, animated: false)
-                }
-                .onChange(of: geo.size) { _ in
-                    lastAutoID = lines.last?.id
-                    snapToTopInstantly(proxy)
-                }
-            }
-        }
-        }
-
-    // MARK: - 视图片段
-
-    /// iOS 17+：内容增长时保持顶部锚定，不需要每次手动 scrollTo
-    @ViewBuilder
-    private var anchoredScroll: some View {
-        if #available(iOS 17.0, *) {
-            scrollContent.defaultScrollAnchor(.top)
-        } else {
-            scrollContent
-        }
-    }
-
-    private var scrollContent: some View {
-        ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: isFullScreen ? 10 : 7) {
-                    ForEach(Array(ordered.enumerated()), id: \.element.id) { idx, line in
-                        if line.restored, idx > 0, !ordered[idx - 1].restored {
-                            divider
-                        }
-                        row(line, isCurrent: idx == 0 && !line.restored)
-                            .id(line.id)
-                            .background(
-                                GeometryReader { g in
-                                    Color.clear.preference(
-                                        key: RowFrameKey.self,
-                                        value: [line.id: g.frame(in: .named("stageSpace"))]
-                                    )
-                                }
-                            )
+                ForEach(Array(ordered.enumerated()), id: \.element.id) { idx, line in
+                    if line.restored, idx > 0, !ordered[idx - 1].restored {
+                        divider
                     }
+                    row(line, isCurrent: idx == 0 && !line.restored)
+                        .id(line.id)
+                        .background(
+                            GeometryReader { g in
+                                Color.clear.preference(
+                                    key: RowFrameKey.self,
+                                    value: [line.id: g.frame(in: .named("stageSpace"))]
+                                )
+                            }
+                        )
                 }
-                .padding(.vertical, 4)
-                .scrollTargetLayoutIfAvailable()
-        }
-        .scrollPositionIfAvailable(id: $topVisibleID)
-    }
-
-    private func handleFrames(_ frames: [UUID: CGRect], proxy: ScrollViewProxy, height: CGFloat) {
-        var vis = Set<UUID>()
-        for (id, rect) in frames where rect.maxY > 0 && rect.minY < height {
-            vis.insert(id)
-        }
-        onVisibleChange?(vis)
-
-        if !isBrowsing, let top = ordered.first, let rect = frames[top.id],
-           (rect.minY > 12 || rect.minY < -12), layoutSnapID != top.id {
-            layoutSnapID = top.id
-            var t = Transaction()
-            t.animation = nil
-            withTransaction(t) { proxy.scrollTo(top.id, anchor: .top) }
-        }
-    }
-
-    /// 新元素插入头部后，SwiftUI 还没算完布局就 scrollTo 会滚到旧位置，
-    /// 导致最新一条反而跑到视口上方。这里延后一帧再滚。
-    /// 插入当帧归位：无动画、不等布局，避免"先跳错再回正"
-    private func snapToTopInstantly(_ proxy: ScrollViewProxy) {
-        guard let top = ordered.first else { return }
-        var t = Transaction()
-        t.animation = nil
-        withTransaction(t) {
-            proxy.scrollTo(top.id, anchor: .top)
-        }
-        // 极少数布局延迟的情况兜一次，仍无动画
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
-            withTransaction(t) { proxy.scrollTo(top.id, anchor: .top) }
-        }
-    }
-
-    private func snapToTop(_ proxy: ScrollViewProxy, animated: Bool) {
-        guard let top = ordered.first else { return }
-        let id = top.id
-        // 竖屏行更高、懒加载更晚，单次 20ms 会落空；分三次重试，后面两次不带动画
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) {
-            if animated {
-                withAnimation(.easeOut(duration: 0.18)) { proxy.scrollTo(id, anchor: .top) }
-            } else {
-                proxy.scrollTo(id, anchor: .top)
+                Spacer(minLength: 0)
             }
-        }
-        for delay in [0.12, 0.32] {
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-                proxy.scrollTo(id, anchor: .top)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .padding(.vertical, 4)
+            .clipped()
+            .coordinateSpace(name: "stageSpace")
+            .onPreferenceChange(RowFrameKey.self) { frames in
+                var vis = Set<UUID>()
+                for (id, rect) in frames where rect.maxY > 0 && rect.minY < geo.size.height {
+                    vis.insert(id)
+                }
+                onVisibleChange?(vis)
             }
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 12)
+                    .onEnded { v in
+                        // 不再就地滚动：上滑直接打开历史面板
+                        if v.translation.height < -40 { onBrowse?() }
+                    }
+            )
         }
     }
+
+    // 说明：这里刻意不用 ScrollView。
+    // 之前用 scrollTo 对齐时每次会残留几像素误差，几十条后累加导致“新字幕被吃掉”。
+    // 固定布局下新行永远渲染在最上面，不存在累积偏移。
 
     private var divider: some View {
         HStack(spacing: 8) {
