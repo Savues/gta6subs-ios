@@ -62,6 +62,8 @@ final class EngineCore: ObservableObject {
     private let logQueue = DispatchQueue(label: "gs.enginelog", qos: .utility)
     private let watchQueue = DispatchQueue(label: "gs.watchdog", qos: .utility)
     private var stepStartedAt: TimeInterval = 0
+    /// 主线程当前执行到哪一步（卡死时由看门狗报出来）
+    private var mainPhase = "idle"
     private var stepStallLogged = false
     private var buildingSession = false
     // 主线程心跳：后台每秒检查，主线程卡住 >2s 就记日志
@@ -280,6 +282,7 @@ final class EngineCore: ObservableObject {
     }
 
     private func appendLine(pack: String, track: Int, zh: String, src: String, count: Int, conf: Double = 0, votes: Int = 0, rarity: Double = 0) {
+        mainPhase = "appendLine:\(pack)"
         if Self.minConfidence > 0, conf > 0, conf * 100 < Self.minConfidence { return }
         // 分组标签在生成时算一次，渲染时直接用（groupLabel 要拿锁，不能每帧调）
         let group = subtitles.groupLabel(packId: pack, track: track)
@@ -741,6 +744,8 @@ final class EngineCore: ObservableObject {
     }
 
     private func tick() {
+        mainPhase = "tick"
+        defer { mainPhase = "idle" }
         // 主线程恢复时记一条
         let nowMain = Date().timeIntervalSince1970
         if mainStallPending, mainTickAt > 0 {
@@ -901,6 +906,10 @@ final class EngineCore: ObservableObject {
                 self.view.levelDb = level
                 self.lastLevelDb = level
                 self.stepInFlight = false
+                let cost = Date().timeIntervalSince1970 - self.stepStartedAt
+                if self.stepStartedAt > 0, cost > 1.0 {
+                    self.appendAppLog(String(format: "step 耗时 %.1fs（lib=%d trk=%d）", cost, Int(out[8]), Int(out[1])))
+                }
                 self.stepStartedAt = 0
             }
         }
