@@ -6,6 +6,8 @@ final class AudioCapture {
     private var restarting = false
     private var lastRestartAt: TimeInterval = 0
     private let restartCooldown: TimeInterval = 3.0
+    private var startRetries = 0
+    private var lastReadySignature = ""
     /// 最后一次收到音频帧的墙钟时间；0 表示还没开始
     private(set) var lastBufferAt: TimeInterval = 0
 
@@ -89,7 +91,21 @@ final class AudioCapture {
             try session.setCategory(.playAndRecord,
                                     mode: .measurement,
                                     options: [.duckOthers, .defaultToSpeaker, .allowBluetooth])
-            try session.setActive(true)
+            // 激活可能因宿主占用返回 '!act'，重试几次再放弃
+            var activated = false
+            var lastErr: Error?
+            for attempt in 0..<3 {
+                do {
+                    try session.setActive(true)
+                    activated = true
+                    break
+                } catch {
+                    lastErr = error
+                    Thread.sleep(forTimeInterval: 0.15)
+                    if attempt == 2 { throw lastErr ?? error }
+                }
+            }
+            guard activated else { throw lastErr ?? NSError(domain: "audio", code: -1) }
 
             let input = engine.inputNode
             let format = input.outputFormat(forBus: 0)
@@ -98,7 +114,9 @@ final class AudioCapture {
                 return
             }
             let channels = Int(format.channelCount)
-            if onReady != nil {
+            let sig = "\(format.sampleRate)/\(channels)"
+            if sig != lastReadySignature {
+                lastReadySignature = sig
                 onReady?(format.sampleRate, channels)
             }
 
@@ -120,11 +138,20 @@ final class AudioCapture {
             engine.prepare()
             try engine.start()
             running = true
+            startRetries = 0
             restarting = false
             lastRestartAt = Date().timeIntervalSince1970
+            onError?("采集已启动 \(Int(format.sampleRate))Hz/\(channels)ch")
         } catch {
             running = false
-            onError?("音频启动失败：\(error.localizedDescription)")
+            onError?("音频启动失败：\(error.localizedDescription)（code=\((error as NSError).code)）")
+            startRetries += 1
+            if startRetries <= 3 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + Double(startRetries) * 0.8) { [weak self] in
+                    guard let self, self.running == false else { return }
+                    self.startEngine()
+                }
+            }
         }
     }
 
@@ -138,7 +165,6 @@ final class AudioCapture {
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
         running = false
-        try? AVAudioSession.sharedInstance().setActive(false,
-                                                       options: [.notifyOthersOnDeactivation])
+        // 不要 setActive(false)：反复关闭/激活会拿到 '!act'，会话保持激活即可
     }
 }
