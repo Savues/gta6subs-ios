@@ -792,12 +792,12 @@ final class EngineCore: ObservableObject {
                 // state=3 时区分"安静"与"真断"：低于静音阈值就是环境安静，不是故障
                 if state == 3 {
                     let gate = RecognitionSettings.silenceDb
-                    let quiet = level < gate + 3
+                    let quiet = level < gate + 8
                     self.view.stateLabel = quiet ? "安静待机" : "信号丢失"
                     let nowTs = Date().timeIntervalSince1970
                     if !quiet {
                         if self.lostSince == 0 { self.lostSince = nowTs }
-                        self.showLossBanner = nowTs - self.lostSince > 2.5
+                        self.showLossBanner = nowTs - self.lostSince > 3.0
                     } else {
                         self.lostSince = 0
                         self.showLossBanner = false
