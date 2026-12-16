@@ -61,6 +61,17 @@ struct SubtitleStage: View {
                     vis.insert(id)
                 }
                 onVisibleChange?(vis)
+
+                // 布局驱动归位：最上面那行没贴顶就修正。
+                // 不依赖“插入事件”，也不猜滚动距离，字体多大都准。
+                if !isBrowsing, let top = ordered.first, let rect = frames[top.id],
+                   rect.minY > 1 || rect.minY < -1 {
+                    var t = Transaction()
+                    t.animation = nil
+                    withTransaction(t) {
+                        proxy.scrollTo(top.id, anchor: .top)
+                    }
+                }
             }
             .simultaneousGesture(
                 DragGesture(minimumDistance: 4)
