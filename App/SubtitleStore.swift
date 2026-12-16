@@ -228,7 +228,13 @@ final class SubtitleStore {
 
     /// 统一的分组标签：npc 用话题，radio 用频道，music 用歌手
     func groupLabel(packId: String, track: Int) -> String? {
-        lock.lock(); defer { lock.unlock() }
+        // npc 话题来自 conversations.bin，不碰 SQLite，也不需要锁
+        if packId == "npc" {
+            return ConversationCatalog.shared.shortTopic(track: track)
+        }
+        // radio/music 要查库：主线程用 try，拿不到就不显示，绝不等
+        guard lock.try() else { return nil }
+        defer { lock.unlock() }
         switch packId {
         case "npc":
             return ConversationCatalog.shared.shortTopic(track: track)

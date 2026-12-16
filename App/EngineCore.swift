@@ -60,6 +60,9 @@ final class EngineCore: ObservableObject {
     private let sessionQueue = DispatchQueue(label: "gs.session", qos: .userInitiated)
     /// 引擎日志写盘专用队列，避免主线程卡在文件 IO
     private let logQueue = DispatchQueue(label: "gs.enginelog", qos: .utility)
+    private let watchQueue = DispatchQueue(label: "gs.watchdog", qos: .utility)
+    private var stepStartedAt: TimeInterval = 0
+    private var stepStallLogged = false
     private var buildingSession = false
     // 主线程心跳：后台每秒检查，主线程卡住 >2s 就记日志
     private var mainWatchdog: DispatchSourceTimer?
@@ -718,11 +721,16 @@ final class EngineCore: ObservableObject {
 
     private func startMainWatchdog() {
         mainWatchdog?.cancel()
-        let t = DispatchSource.makeTimerSource(queue: stepQueue)
+        let t = DispatchSource.makeTimerSource(queue: watchQueue)
         t.schedule(deadline: .now() + 1, repeating: 1)
         t.setEventHandler { [weak self] in
             guard let self else { return }
             let now = Date().timeIntervalSince1970
+            // step 卡住单独记一条
+            if self.stepStartedAt > 0, now - self.stepStartedAt > 5, !self.stepStallLogged {
+                self.stepStallLogged = true
+                self.writeLog("===\(Self.hms(now)) ===\n[app] step 卡住 \(String(format: "%.1f", now - self.stepStartedAt))s\n")
+            }
             if self.mainTickAt > 0, now - self.mainTickAt > 2.0, !self.mainStallPending {
                 self.mainStallPending = true
                 self.writeLog("=== \(Self.hms(now)) ===\n[app] 主线程无响应 \(String(format: "%.1f", now - self.mainTickAt))s\n")
@@ -776,6 +784,8 @@ final class EngineCore: ObservableObject {
 
         guard !stepInFlight, let sess = session else { return }
         stepInFlight = true
+        stepStartedAt = Date().timeIntervalSince1970
+        stepStallLogged = false
         let now = Date().timeIntervalSince1970
         stepQueue.async { [weak self] in
             guard let self else { return }
@@ -891,6 +901,7 @@ final class EngineCore: ObservableObject {
                 self.view.levelDb = level
                 self.lastLevelDb = level
                 self.stepInFlight = false
+                self.stepStartedAt = 0
             }
         }
     }
