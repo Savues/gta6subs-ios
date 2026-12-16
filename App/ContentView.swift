@@ -13,7 +13,9 @@ struct ContentView: View {
     @State private var conversation: ConversationPayload?
     /// 字幕区实测的可见行（用于历史条去重）
     @State private var visibleIDs: Set<UUID> = []
-    @State private var historyExpanded = true
+    @AppStorage("history.expanded") private var historyExpanded = true
+    /// 矮屏（横屏手机）临时收起，不改动用户保存的偏好
+    @State private var forceCollapsed = false
     @State private var chromeVisible = true
     @State private var lastTouch = Date()
 
@@ -22,7 +24,8 @@ struct ContentView: View {
     var body: some View {
         GeometryReader { geo in
             let stageBase = min(max(geo.size.height / 15, 18), 48)
-            let stripHeight = historyExpanded ? min(geo.size.height * 0.26, 240) : 38
+            let expandedNow = historyExpanded && !forceCollapsed
+            let stripHeight = expandedNow ? min(geo.size.height * 0.26, 240) : 38
 
             ZStack(alignment: .bottom) {
                 AppBackground()
@@ -50,7 +53,10 @@ struct ContentView: View {
                 .padding(.bottom, stripHeight)
                 .animation(.easeInOut(duration: 0.34), value: chromeVisible)
 
-                HistoryStrip(lines: engine.lines, expanded: $historyExpanded, engine: engine, exclude: visibleIDs,
+                HistoryStrip(lines: engine.lines,
+                             expanded: Binding(get: { expandedNow },
+                                               set: { historyExpanded = $0; forceCollapsed = false }),
+                             engine: engine, exclude: visibleIDs,
                              onSelect: { openConversation($0) },
                              onWake: { wake() })
                 .frame(height: stripHeight)
@@ -68,10 +74,10 @@ struct ContentView: View {
                 }
             }
             .onAppear {
-                if geo.size.height < 500 { historyExpanded = false }
+                if geo.size.height < 500 { forceCollapsed = true }
             }
             .onChange(of: geo.size.height) { h in
-                if h < 500, historyExpanded { historyExpanded = false }
+                if h >= 500 { forceCollapsed = false } else { forceCollapsed = true }
             }
         }
         .overlay(alignment: .top) {
@@ -157,8 +163,11 @@ struct ContentView: View {
                     showAllHistory = true
                     wake()
                 }
-                CircleIconButton(systemName: "rectangle.bottomthird.inset.filled", active: historyExpanded) {
-                    withAnimation(.easeInOut(duration: 0.22)) { historyExpanded.toggle() }
+                CircleIconButton(systemName: "rectangle.bottomthird.inset.filled", active: expandedNow) {
+                    withAnimation(.easeInOut(duration: 0.22)) {
+                        historyExpanded = !expandedNow
+                        forceCollapsed = false
+                    }
                     wake()
                 }
                 CircleIconButton(systemName: "gearshape") {
